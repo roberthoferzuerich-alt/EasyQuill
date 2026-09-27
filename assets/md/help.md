@@ -1,0 +1,70 @@
+# Willkommen im EasyQuill Hilfe-Center 🪶
+
+EasyQuill ist deine smarte und vielseitige Notizen-App. Egal, ob du schnelle Gedanken festhalten, komplexe Texte strukturieren oder Notizen für die Schule/Uni anlegen möchtest – EasyQuill passt sich deinen Bedürfnissen an.
+
+Hier findest du eine Übersicht aller Funktionen.
+
+---
+
+## 📝 1. Notizen erstellen
+Du kannst in EasyQuill zwischen zwei verschiedenen Editoren wählen, indem du auf dem Startbildschirm auf das **+** Symbol tippst.
+
+### Standard Notiz (Rich-Text)
+Der visuelle Editor bietet dir alle Freiheiten:
+* **Formatierungen:** Fett, Kursiv, Unterstrichen, Durchgestrichen, Überschriften (H1, H2, H3).
+* **Listen:** Aufzählungen, nummerierte Listen und Checklisten (mit speziellen, gut sichtbaren Checkboxen).
+* **Anpassungen:** Ändere stufenlos die Schriftgröße über den Schieberegler am unteren Bildschirmrand.
+* **Personalisierung:** Wähle aus verschiedenen Schriftarten (z.B. Handschrift, Schreibmaschine) und Hintergrundfarben.
+* **Motive (Schule & Uni):** Lege Linien, Karos, Punkte, Notenlinien oder das Cornell-Layout über den Hintergrund deiner Notiz.
+
+### Markdown Notiz
+Für Entwickler und Freunde des schnellen, ablenkungsfreien Schreibens:
+* **Syntax-Highlighting:** Markdown-Befehle werden beim Tippen farblich hervorgehoben.
+* **Ansichtsmodi:** Wechsle über das Auge-/Stift-Symbol oben rechts zwischen reinem Editor, reiner Vorschau oder der praktischen Split-View (Editor und Vorschau nebeneinander).
+* **Schnellzugriff:** Eine kleine Leiste über der Tastatur hilft dir, schnell Fett, Kursiv oder Überschriften einzufügen.
+
+---
+
+## 🗂️ 2. Organisation & Übersicht
+
+### Tags und Kategorien
+* Du kannst jeder Notiz beliebig viele Tags/Kategorien zuweisen.
+* Auf dem Startbildschirm (Homescreen) kannst du oben durch deine Kategorien scrollen und die Ansicht filtern.
+* Erstelle neue Kategorien direkt im Editor über das **Etikett-Symbol**.
+
+### Sortierung & Ansicht
+* Über das **3-Punkte-Menü** auf dem Startbildschirm kannst du zwischen **Rasteransicht** (Kacheln nebeneinander) und **Listenansicht** (untereinander) wechseln.
+* **Sortieren:** Ordne deine Notizen nach Bearbeitungszeit, Erstellungszeit oder alphabetisch (A-Z / Z-A).
+
+### Anpinnen
+* Wichtige Notizen kannst du im Editor (über die Pinnadel) oder auf dem Homescreen (Notiz gedrückt halten -> "Anpinnen") oben festheften. Angepinnte Notizen bleiben immer ganz oben in der Liste.
+
+---
+
+## 📤 3. Import & Export
+
+### Exportieren (HTML & PDF)
+* **Rich-Text Editor:** Klicke auf das 3-Punkte-Menü im Editor, um deine Notiz als schick formatierte HTML-Seite oder als PDF-Dokument zu exportieren und direkt zu teilen.
+* **Markdown Editor:** Auch hier kannst du deine Notizen als HTML oder PDF exportieren. Zusätzlich gibt es die Möglichkeit, die formatierten Dokumente oder den reinen Quellcode direkt auszudrucken.
+
+### Dateien Importieren
+* Über das 3-Punkte-Menü auf dem Startbildschirm kannst du `.txt` und `.md` Dateien direkt von deinem Gerät in EasyQuill importieren. Die Dateien werden automatisch in das passende Notiz-Format umgewandelt.
+
+---
+
+## 🛠️ 4. Weitere Funktionen (Hauptmenü / Drawer)
+
+Wische auf dem Homescreen vom linken Rand zur Mitte oder tippe auf das Menü-Icon, um das Hauptmenü zu öffnen.
+
+* **📅 Kalender:** Zeigt dir übersichtlich an, an welchen Tagen du welche Notizen erstellt hast. Tippe auf ein Datum mit einem Punkt, um die Notizen dieses Tages zu sehen.
+* **⏰ Erinnerungen:** Setze im Editor über das **Wecker-Symbol** ein Datum und eine Uhrzeit. Auf der Startseite siehst du dann ein kleines Wecker-Icon bei der Notiz. *(Push-Benachrichtigungen folgen in Kürze).*
+* **📦 Archivieren:** Verstecke Notizen vom Startbildschirm, ohne sie zu löschen. Archivierte Notizen findest du im Hauptmenü unter "Archivieren" wieder.
+* **🗑️ Papierkorb:** Gelöschte Notizen landen zunächst im Papierkorb. Von dort kannst du sie entweder endgültig löschen oder wiederherstellen.
+* **📱 Widget-Stil:** EasyQuill erlaubt es dir, Widgets für deinen Handy-Homescreen vorzubereiten. Wähle Farben und Stile (z.B. "Dunkler Header" oder "Grüner Header"), um deine Notizen später als Widget auf dem Startbildschirm zu platzieren.
+
+---
+
+## 🔍 5. Suchen und Teilen
+
+* **Suchen:** Nutze die Lupe auf dem Startbildschirm. EasyQuill durchsucht dabei sowohl die Titel als auch den gesamten Textinhalt deiner Notizen in Echtzeit.
+* **Teilen & Duplizieren:** Halte eine Notiz auf dem Startbildschirm lange gedrückt, um ein Kontextmenü zu öffnen. Von hier aus kannst du Notizen schnell duplizieren, archivieren, löschen oder den Text mit anderen Apps teilen (z.B. per WhatsApp oder E-Mail).

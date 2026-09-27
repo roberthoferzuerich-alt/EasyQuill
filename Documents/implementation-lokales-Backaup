@@ -1,0 +1,54 @@
+# Implementierungsplan: Lokale Backup-Historie und -Verwaltung
+
+Wir möchten eine Funktion hinzufügen, mit der Benutzer lokale Backups der Isar-Datenbank direkt in der App erstellen, auflisten, teilen, wiederherstellen und löschen können.
+
+## Vorgeschlagene Änderungen
+
+### 1. Daten-Service (DatabaseService)
+Wir erweitern die Klasse `DatabaseService` in `lib/data/services/database_service.dart` um Hilfsmethoden für lokale Backups:
+- `getBackupsDirectory()`: Liefert (und erstellt falls nicht vorhanden) das Verzeichnis `backups/` im Dokumenten-Ordner der App.
+- `createLocalBackup()`: Erstellt ein neues, zeitgestempeltes Backup der Datenbank in diesem Ordner.
+- `getLocalBackups()`: Gibt eine Liste aller lokalen Backup-Dateien zurück, sortiert nach Änderungsdatum (neueste zuerst).
+- `deleteBackup(String path)`: Löscht eine Backup-Datei.
+
+### 2. Neuer Bildschirm: BackupsScreen [NEW]
+Wir erstellen einen neuen Bildschirm `lib/features/settings/screens/backups_screen.dart`:
+- **App-Bar**: Titel "Backup & Wiederherstellung".
+- **Liste lokaler Backups**:
+  - Zeigt den Dateinamen, das Erstellungsdatum und die Dateigröße an.
+  - Button **Wiederherstellen**: Fragt den Benutzer zur Bestätigung und überschreibt die aktuelle Datenbank, wenn bestätigt (wie das bestehende Restore-Verhalten).
+  - Button **Löschen**: Löscht das Backup nach einer Sicherheitsabfrage.
+  - Button **Teilen**: Ermöglicht das Teilen der `.isar`-Datei über das System-Sharing-Menü (mittels `share_plus`).
+- **Aktionen**:
+  - Ein prominenter Button "Lokales Backup erstellen" am oberen oder unteren Bildschirmrand, um ein neues Backup anzulegen.
+  - Ein Menü oder Bereich für manuelle Import/Export-Aktionen (die bisherige Funktionalität mit dem Dateimanager):
+    - "In Datei exportieren..." (Export an beliebigen Ort)
+    - "Aus Datei importieren..." (Import von beliebigem Ort)
+
+### 3. Einstellungen-Bildschirm (SettingsScreen)
+Wir passen `lib/features/settings/screens/settings_screen.dart` an:
+- Wir ersetzen die beiden Kacheln "Datenbank sichern (Backup)" und "Datenbank wiederherstellen" durch eine einzige Kachel:
+  - **Titel**: "Backup & Wiederherstellung"
+  - **Untertitel**: "Lokale Backups verwalten, importieren und exportieren"
+  - **Aktion**: Navigiert beim Antippen zum neuen `BackupsScreen`.
+
+---
+
+## Verzeichnisstruktur der geänderten Dateien
+
+- [MODIFY] [database_service.dart](file:///c:/Users/rober/Flutter-Project/Work/easy_quill/lib/data/services/database_service.dart)
+- [NEW] [backups_screen.dart](file:///c:/Users/rober/Flutter-Project/Work/easy_quill/lib/features/settings/screens/backups_screen.dart)
+- [MODIFY] [settings_screen.dart](file:///c:/Users/rober/Flutter-Project/Work/easy_quill/lib/features/settings/screens/settings_screen.dart)
+
+---
+
+## Verifikationsplan
+
+### Manuelle Tests
+1. **Einstellungen öffnen**: Prüfen, ob die neue Menükachel "Backup & Wiederherstellung" angezeigt wird und zum neuen Screen führt.
+2. **Neues Backup erstellen**: Auf "Neues Backup erstellen" tippen. Prüfen, ob das Backup in der Liste erscheint und der Zeitstempel/Größe korrekt sind.
+3. **Backup teilen**: Auf das Teilen-Symbol eines Backups tippen und prüfen, ob sich der System-Sharing-Dialog öffnet.
+4. **Backup wiederherstellen**: Auf Wiederherstellen tippen. Nach Bestätigung prüfen, ob die SnackBar mit der Erfolgsmeldung erscheint.
+5. **Backup löschen**: Auf Löschen tippen. Nach Bestätigung prüfen, ob die Datei aus der Liste verschwindet.
+6. **Manueller Export/Import**: Prüfen, ob die Funktionen "In Datei exportieren" (über Dateipicker mit Bytes) und "Aus Datei importieren" im neuen Screen weiterhin einwandfrei funktionieren.
+7. **Statische Analyse**: `flutter analyze` ausführen, um sicherzustellen, dass keine Fehler oder Linter-Warnungen vorliegen.
