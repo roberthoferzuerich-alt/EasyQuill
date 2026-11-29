@@ -1,13 +1,18 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import '../widgets/image_crop_dialog.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
 import '../../../theme/background_pattern_painter.dart';
@@ -46,13 +51,52 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   }
 
   Future<void> _saveNote() async {
-    widget.note.title = _titleController.text.trim().isEmpty
-        ? 'Unbenannte Notiz'
-        : _titleController.text.trim();
+    final title = _titleController.text.trim();
+    final content = _textController.text.trim();
+
+    if (title.isEmpty && content.isEmpty) {
+      if (widget.note.id != NoteModel.autoIncrementId && widget.note.id > 0) {
+        await _databaseService.deleteNote(widget.note.id);
+      }
+      return;
+    }
+
+    widget.note.title = title.isEmpty ? 'Unbenannte Notiz' : title;
     widget.note.markdownText = _textController.text;
     widget.note.updatedAt = DateTime.now();
     widget.note.reminderAt = _reminderAt;
     await _databaseService.saveNote(widget.note);
+  }
+
+  Future<void> _pickAndInsertImage() async {
+    try {
+      final picker = ImagePicker();
+      final imgFile = await picker.pickImage(source: ImageSource.gallery);
+      if (imgFile == null) return;
+
+      String imagePath = imgFile.path;
+      if (!kIsWeb) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final fileName = '${DateTime.now().millisecondsSinceEpoch}_${imgFile.path.split(RegExp(r"[\\/]")).last}';
+        final localFile = await File(imgFile.path).copy('${appDir.path}/$fileName');
+        imagePath = localFile.path;
+      }
+
+      if (mounted) {
+        final croppedResult = await ImageCropDialog.show(context, imagePath);
+        if (croppedResult != null) {
+          imagePath = croppedResult;
+        }
+      }
+
+      _insertText('![Bild]($imagePath)', '');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Fehler beim Einfügen des Bildes: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -112,6 +156,19 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                 }
               }),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12.0),
+              child: VerticalDivider(
+                color: textColor.withOpacity(0.3),
+                thickness: 1,
+                width: 16,
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              tooltip: 'Bild einfügen',
+              onPressed: _pickAndInsertImage,
+            ),
             PopupMenuButton<String>(
               icon: Icon(Icons.more_vert, color: textColor),
               tooltip: 'Weitere Optionen',
@@ -128,6 +185,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                     break;
                   case 'print_preview':
                     _printPreview();
+                    break;
+                  case 'insert_image':
+                    _pickAndInsertImage();
                     break;
                 }
               },
@@ -147,6 +207,17 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                 const PopupMenuItem<String>(
                   value: 'print_preview',
                   child: Text('Formatiert (Vorschau) drucken'),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem<String>(
+                  value: 'insert_image',
+                  child: Row(
+                    children: [
+                      Icon(Icons.image_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Bild einfügen'),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -233,6 +304,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                         tooltip: 'Trennlinie',
                         icon: Icon(Icons.horizontal_rule, color: textColor),
                         onPressed: () => _insertText('\n---\n', ''),
+                      ),
+                      IconButton(
+                        tooltip: 'Bild einfügen',
+                        icon: Icon(Icons.add_photo_alternate_outlined, color: textColor),
+                        onPressed: _pickAndInsertImage,
                       ),
                     ],
                   ),
@@ -572,12 +648,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
       firstDate: DateTime.now(),
       lastDate: DateTime(2030),
     );
-    if (date == null) return;
+    if (date == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_reminderAt ?? DateTime.now()),
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
       _reminderAt = DateTime(
         date.year,
@@ -587,6 +663,30 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         time.minute,
       );
     });
+  }
+
+  Future<pw.ImageProvider?> _fetchPdfImage(String source) async {
+    try {
+      if (source.startsWith('data:image/')) {
+        final cleanSource = source.contains('base64,') ? source.split('base64,')[1] : source;
+        final bytes = base64.decode(cleanSource);
+        return pw.MemoryImage(bytes);
+      } else if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('blob:')) {
+        final res = await http.get(Uri.parse(source));
+        if (res.statusCode == 200) {
+          return pw.MemoryImage(res.bodyBytes);
+        }
+      } else if (!kIsWeb) {
+        final file = File(source);
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          return pw.MemoryImage(bytes);
+        }
+      }
+    } catch (e) {
+      debugPrint('PDF Image Fetch Error: $e');
+    }
+    return null;
   }
 
   Future<Uint8List> _generateNativePdf(PdfPageFormat format) async {
@@ -607,8 +707,27 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     );
     widgets.add(pw.SizedBox(height: 10));
 
+    final imgRegex = RegExp(r'!\[.*?\]\((.*?)\)');
     final lines = _textController.text.split('\n');
     for (final line in lines) {
+      final imgMatch = imgRegex.firstMatch(line);
+      if (imgMatch != null) {
+        final imageSource = imgMatch.group(1);
+        if (imageSource != null && imageSource.isNotEmpty) {
+          final pdfImage = await _fetchPdfImage(imageSource);
+          if (pdfImage != null) {
+            widgets.add(
+              pw.Container(
+                alignment: pw.Alignment.center,
+                margin: const pw.EdgeInsets.symmetric(vertical: 8),
+                child: pw.Image(pdfImage, height: 300),
+              ),
+            );
+          }
+        }
+        continue;
+      }
+
       if (line.startsWith('# ')) {
         widgets.add(
           pw.Header(
@@ -682,10 +801,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     final title = _titleController.text.trim().isEmpty
         ? 'Notiz'
         : _titleController.text.trim();
+    final safeTitle = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
     try {
       final pdfBytes = await _generateNativePdf(PdfPageFormat.a4);
       // Öffnet den System-Teilen-Dialog (Erlaubt Speichern als Datei oder direktes Teilen)
-      await Printing.sharePdf(bytes: pdfBytes, filename: '$title.pdf');
+      await Printing.sharePdf(bytes: pdfBytes, filename: '$safeTitle.pdf');
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -744,6 +864,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     final title = _titleController.text.trim().isEmpty
         ? 'Notiz'
         : _titleController.text.trim();
+    final escapedTitle = const HtmlEscape().convert(title);
 
     final styledHtml =
         '''
@@ -751,7 +872,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 <html lang="de">
   <head>
     <meta charset="utf-8">
-    <title>$title</title>
+    <title>$escapedTitle</title>
     <style>
       body { font-family: sans-serif; padding: 20px; line-height: 1.5; }
       h1, h2, h3 { color: #333; }
@@ -769,6 +890,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     try {
       // Einen sicheren Dateinamen ohne ungültige Zeichen generieren
       final safeTitle = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      if (kIsWeb) {
+        await Share.shareXFiles([
+          XFile.fromData(utf8.encode(styledHtml), name: '$safeTitle.html', mimeType: 'text/html'),
+        ], subject: 'HTML Export: $title');
+        return;
+      }
       final directory = await getTemporaryDirectory();
       final file = File('${directory.path}/$safeTitle.html');
       await file.writeAsString(styledHtml);

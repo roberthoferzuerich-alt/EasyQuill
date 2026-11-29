@@ -57,6 +57,9 @@ class NoteSearchDelegate extends SearchDelegate<NoteModel?> {
       itemCount: filteredNotes.length,
       itemBuilder: (context, index) {
         final note = filteredNotes[index];
+        final isDarkCard = Color(note.backgroundColor).computeLuminance() < 0.5;
+        final cardTextColor = isDarkCard ? Colors.white : Colors.black87;
+        final cardSubColor = isDarkCard ? Colors.white70 : Colors.black54;
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
           color: Color(note.backgroundColor),
@@ -65,12 +68,16 @@ class NoteSearchDelegate extends SearchDelegate<NoteModel?> {
               note.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: cardTextColor,
+              ),
             ),
             subtitle: Text(
               note.toQuillDocument().toPlainText(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: cardSubColor),
             ),
             onTap: () {
               close(context, null); // Suche verlassen

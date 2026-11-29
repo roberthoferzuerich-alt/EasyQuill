@@ -29,6 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _isDarkMode = prefs.getBool('isDarkMode') ?? false;
       _isGridView = prefs.getBool('isGridView') ?? true;
@@ -58,25 +59,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
     return Scaffold(
       appBar: AppBar(title: const Text('Einstellungen'), elevation: 0),
       body: ListView(
         children: [
-          const Padding(
-            padding: EdgeInsets.all(16.0),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
             child: Text(
               'Erscheinungsbild',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Colors.amber,
+                color: accentColor,
               ),
             ),
           ),
           SwitchListTile(
             title: const Text('Dunkelmodus (Dark Mode)'),
             subtitle: const Text('App im dunklen Design anzeigen'),
-            activeThumbColor: Colors.amber,
+            activeThumbColor: accentColor,
             value: _isDarkMode,
             onChanged: (value) {
               setState(() => _isDarkMode = value);
@@ -85,21 +87,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           const Divider(),
-          const Padding(
-            padding: EdgeInsets.all(16.0),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
             child: Text(
               'Ansicht & Sortierung',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Colors.amber,
+                color: accentColor,
               ),
             ),
           ),
           SwitchListTile(
             title: const Text('Rasteransicht (Grid) als Standard'),
             subtitle: const Text('Notizen nebeneinander als Kacheln anzeigen'),
-            activeThumbColor: Colors.amber,
+            activeThumbColor: accentColor,
             value: _isGridView,
             onChanged: (value) {
               setState(() => _isGridView = value);
@@ -149,14 +151,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const Divider(),
-          const Padding(
-            padding: EdgeInsets.all(16.0),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
             child: Text(
               'Editor',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Colors.amber,
+                color: accentColor,
               ),
             ),
           ),
@@ -197,14 +199,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const Divider(),
-          const Padding(
-            padding: EdgeInsets.all(16.0),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
             child: Text(
               'Benutzerdefiniert',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Colors.amber,
+                color: accentColor,
               ),
             ),
           ),
@@ -321,14 +323,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const Divider(),
-          const Padding(
-            padding: EdgeInsets.all(16.0),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
             child: Text(
               'Backup & Wiederherstellung',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Colors.amber,
+                color: accentColor,
               ),
             ),
           ),

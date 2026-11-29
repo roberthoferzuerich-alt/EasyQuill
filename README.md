@@ -22,7 +22,7 @@ Ein moderner, leistungsstarker und datenschutzfreundlicher Notizen-Editor für C
 - **Anheften (Pinning):** Wichtige Notizen direkt ganz oben im Feed fixieren.
 - **Tags & Kategorien:** Flexible Verschlagwortung zur schnellen Filterung.
 - **Volltextsuche:** Schnelle Echtzeit-Suche über alle Titel, Inhalten und Tags.
-- **Kalenderansicht & Erinnerungen:** Setzen von Erinnerungsdaten mit integrierter Kalenderübersicht.
+- **Kalenderansicht & Erinnerungen:** Setzen von Erinnerungsdaten mit integrierter Kalenderübersicht und **lokalen Push-Benachrichtigungen** (auch bei geschlossener App).
 - **Archiv & Papierkorb:** Ordnung halten mit Notiz-Archivierung und sicherem Papierkorb (Wiederherstellen oder endgültiges Löschen).
 - **Raster- & Listenansicht:** Dynamisches Staggered-Grid- oder klassisches Listen-Layout.
 
@@ -33,8 +33,10 @@ Ein moderner, leistungsstarker und datenschutzfreundlicher Notizen-Editor für C
 
 ### 💾 Backup & Datenkontrolle
 - **100% Lokal & Datenschutz:** Kein Zwang zu Online-Accounts oder Cloud-Servern.
-- **Isar NoSQL Datenbank:** Extrem schnelle, reaktive Datenhaltung mit Live-Streams für sofortige UI-Updates.
-- **Lokale Backups:** Erstellung zeitgestempelter Datenbank-Backups (`.isar`), Wiederherstellung und Export.
+- **Isar Community NoSQL Datenbank:** Extrem schnelle, reaktive Datenhaltung mit Live-Streams auf Android/iOS/Desktop sowie sauber getrenntem Web-Speicher (Conditional Imports).
+- **Lokale Backups:** Erstellung zeitgestempelter Datenbank-Backups (`.isar`), sichere Wiederherstellung mit Rollback-Schutz und Export.
+- **Automatische Backups:** Periodische, automatische Sicherungen mit einstellbarem Intervall (Täglich / 3 Tage / Wöchentlich / 14 Tage) und automatischer Rotation (behält die letzten 5 automatischen Backups).
+- **JSON-Export & -Import:** Plattform- und datenbankunabhängiges JSON-Backup-Format zum Archivieren, Hinzufügen oder vollständigen Wiederherstellen von Notizen.
 
 ### 🎨 Theme & Personalisierung
 - **Dark Mode & Light Mode:** Nahtloser Wechsel zwischen hellem und dunklem Design.
@@ -47,9 +49,10 @@ Ein moderner, leistungsstarker und datenschutzfreundlicher Notizen-Editor für C
 | Komponente | Technologie / Package |
 | :--- | :--- |
 | **Framework** | [Flutter](https://flutter.dev/) (Dart SDK ^3.11.5) |
-| **Datenbank** | [Isar Database](https://isar.dev/) (`isar`, `isar_flutter_libs`) |
+| **Datenbank** | [Isar Community](https://pub.dev/packages/isar_community) (`isar_community`, `isar_community_flutter_libs`) |
 | **Rich Text Editor** | [Flutter Quill](https://pub.dev/packages/flutter_quill) |
-| **Markdown** | `flutter_markdown`, `markdown`, `vsc_quill_delta_to_html` |
+| **Markdown** | `flutter_markdown_plus`, `markdown`, `vsc_quill_delta_to_html` |
+| **Benachrichtigungen** | `flutter_local_notifications`, `timezone`, `flutter_timezone` |
 | **PDF & Drucken** | `pdf`, `printing` |
 | **Kalender** | `table_calendar` |
 | **Grid-Layout** | `flutter_staggered_grid_view` |
@@ -65,8 +68,8 @@ easy_quill/
 ├── lib/
 │   ├── main.dart            # Haupteinstiegspunkt der Anwendung & Theme-Management
 │   ├── data/
-│   │   ├── models/          # Isar-Notizmodelle (NoteModel) & Mappings
-│   │   └── services/        # DatabaseService (CRUD, Backup, Restore)
+│   │   ├── models/          # NoteModel (Conditional Exports für Native/Isar & Web) & Mappings
+│   │   └── services/        # DatabaseService, IO/Web-Backends (CRUD, Auto-Backup, JSON) & NotificationService
 │   ├── features/
 │   │   ├── about/           # Über EasyQuill / App-Info Screen
 │   │   ├── archive/         # Archivierte Notizen
@@ -78,6 +81,7 @@ easy_quill/
 │   │   ├── tags/            # Tag-Verwaltung & Filterung
 │   │   └── trash/           # Papierkorb & Papierkorb-Verwaltung
 │   └── theme/               # Theme-Definitionen & Stile
+├── test/                    # Unit-Tests (NoteModel, DatabaseService, Auto-Backup, JSON)
 ├── pubspec.yaml             # Projekt-Konfiguration & Abhängigkeiten
 └── task.md                  # Entwicklungs-Aufgaben & Refactoring-Status
 ```
@@ -106,13 +110,23 @@ easy_quill/
 
 3. **Isar Code-Generator ausführen (falls notwendig):**
    ```bash
-   dart run build_runner build --delete-conflicting-outputs
+   dart run build_runner build
    ```
 
 4. **App starten:**
    ```bash
    flutter run
    ```
+
+5. **Tests & Builds ausführen:**
+   ```bash
+   flutter test
+   flutter build apk --debug
+   flutter build web
+   ```
+
+### Android Release-Signierung (optional)
+Für produktive Release-Builds kann eine Datei `android/key.properties` (wird über `.gitignore` nicht eingecheckt) mit `storeFile`, `storePassword`, `keyAlias` und `keyPassword` angelegt werden. Solange diese Datei nicht existiert, fällt der Release-Build automatisch auf die Debug-Signierung zurück.
 
 ---
 

@@ -21,6 +21,7 @@ class _TagsScreenState extends State<TagsScreen> {
 
   Future<void> _loadTags() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _tags =
           prefs.getStringList('user_categories') ??
@@ -31,6 +32,7 @@ class _TagsScreenState extends State<TagsScreen> {
   Future<void> _saveTags(List<String> updatedTags) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('user_categories', updatedTags);
+    if (!mounted) return;
     setState(() {
       _tags = updatedTags;
     });
@@ -110,10 +112,7 @@ class _TagsScreenState extends State<TagsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Abbrechen',
-              style: TextStyle(color: Colors.black54),
-            ),
+            child: const Text('Abbrechen'),
           ),
           TextButton(
             onPressed: () {
@@ -123,14 +122,14 @@ class _TagsScreenState extends State<TagsScreen> {
                 Navigator.pop(context);
               }
             },
-            child: const Text(
+            child: Text(
               'Hinzufügen',
-              style: TextStyle(color: Colors.amber),
+              style: TextStyle(color: Theme.of(context).colorScheme.primary),
             ),
           ),
         ],
       ),
-    );
+    ).then((_) => controller.dispose());
   }
 
   void _showEditTagDialog(String oldTag) {
@@ -147,10 +146,7 @@ class _TagsScreenState extends State<TagsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Abbrechen',
-              style: TextStyle(color: Colors.black54),
-            ),
+            child: const Text('Abbrechen'),
           ),
           TextButton(
             onPressed: () async {
@@ -177,14 +173,14 @@ class _TagsScreenState extends State<TagsScreen> {
                 if (context.mounted) Navigator.pop(context);
               }
             },
-            child: const Text(
+            child: Text(
               'Speichern',
-              style: TextStyle(color: Colors.amber),
+              style: TextStyle(color: Theme.of(context).colorScheme.primary),
             ),
           ),
         ],
       ),
-    );
+    ).then((_) => controller.dispose());
   }
 
   void _showDeleteTagDialog(String tag) {
@@ -198,10 +194,7 @@ class _TagsScreenState extends State<TagsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Abbrechen',
-              style: TextStyle(color: Colors.black54),
-            ),
+            child: const Text('Abbrechen'),
           ),
           TextButton(
             onPressed: () async {

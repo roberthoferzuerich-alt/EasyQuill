@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +20,23 @@ class _AboutScreenState extends State<AboutScreen> {
   double _geminiImageSize = 40.0;
   int _geminiImageTurns = 0;
 
+  bool _hasImage(String? path) {
+    if (path == null || path.isEmpty) return false;
+    if (kIsWeb || path.startsWith('data:') || path.startsWith('http://') || path.startsWith('https://')) return true;
+    try {
+      return File(path).existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Widget _buildImageWidget(String path, double size) {
+    if (path.startsWith('data:') || path.startsWith('http://') || path.startsWith('https://') || kIsWeb) {
+      return Image.network(path, width: size * 2, height: size * 2, fit: BoxFit.cover);
+    }
+    return Image.file(File(path), width: size * 2, height: size * 2, fit: BoxFit.cover);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -26,6 +45,7 @@ class _AboutScreenState extends State<AboutScreen> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _userImagePath = prefs.getString('user_image_path');
       _userImageSize = prefs.getDouble('user_image_size') ?? 40.0;
@@ -62,16 +82,11 @@ class _AboutScreenState extends State<AboutScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.amber.withOpacity(0.5), width: 2),
                       ),
-                      child: tempPath != null && File(tempPath!).existsSync()
+                      child: _hasImage(tempPath)
                           ? ClipOval(
                               child: RotatedBox(
                                 quarterTurns: tempTurns,
-                                child: Image.file(
-                                  File(tempPath!),
-                                  width: tempSize * 2,
-                                  height: tempSize * 2,
-                                  fit: BoxFit.cover,
-                                ),
+                                child: _buildImageWidget(tempPath!, tempSize),
                               ),
                             )
                           : Icon(
@@ -93,11 +108,19 @@ class _AboutScreenState extends State<AboutScreen> {
                             try {
                               final pickerResult = await FilePicker.platform.pickFiles(
                                 type: FileType.image,
+                                withData: kIsWeb,
                               );
-                              if (pickerResult != null && pickerResult.files.single.path != null) {
-                                setDialogState(() {
-                                  tempPath = pickerResult.files.single.path;
-                                });
+                              if (pickerResult != null) {
+                                final singleFile = pickerResult.files.single;
+                                String? selectedPath = singleFile.path;
+                                if (selectedPath == null && singleFile.bytes != null) {
+                                  selectedPath = 'data:image/png;base64,${base64Encode(singleFile.bytes!)}';
+                                }
+                                if (selectedPath != null) {
+                                  setDialogState(() {
+                                    tempPath = selectedPath;
+                                  });
+                                }
                               }
                             } catch (e) {
                               if (context.mounted) {
@@ -253,16 +276,11 @@ class _AboutScreenState extends State<AboutScreen> {
                           CircleAvatar(
                             radius: _userImageSize,
                             backgroundColor: Colors.blueAccent,
-                            child: _userImagePath != null && File(_userImagePath!).existsSync()
+                            child: _hasImage(_userImagePath)
                                 ? ClipOval(
                                     child: RotatedBox(
                                       quarterTurns: _userImageTurns,
-                                      child: Image.file(
-                                        File(_userImagePath!),
-                                        width: _userImageSize * 2,
-                                        height: _userImageSize * 2,
-                                        fit: BoxFit.cover,
-                                      ),
+                                      child: _buildImageWidget(_userImagePath!, _userImageSize),
                                     ),
                                   )
                                 : Icon(Icons.person, size: _userImageSize * 1.1, color: Colors.white),
@@ -287,15 +305,15 @@ class _AboutScreenState extends State<AboutScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     '75 Jahre alt, aus Zürich',
-                    style: TextStyle(fontSize: 16, color: Colors.black87),
+                    style: TextStyle(fontSize: 16),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Pensionierter Entwickler & Kopf hinter EasyQuill',
                     style: TextStyle(
                       fontSize: 14,
                       fontStyle: FontStyle.italic,
-                      color: Colors.black54,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -326,16 +344,11 @@ class _AboutScreenState extends State<AboutScreen> {
                           CircleAvatar(
                             radius: _geminiImageSize,
                             backgroundColor: Colors.amber,
-                            child: _geminiImagePath != null && File(_geminiImagePath!).existsSync()
+                            child: _hasImage(_geminiImagePath)
                                 ? ClipOval(
                                     child: RotatedBox(
                                       quarterTurns: _geminiImageTurns,
-                                      child: Image.file(
-                                        File(_geminiImagePath!),
-                                        width: _geminiImageSize * 2,
-                                        height: _geminiImageSize * 2,
-                                        fit: BoxFit.cover,
-                                      ),
+                                      child: _buildImageWidget(_geminiImagePath!, _geminiImageSize),
                                     ),
                                   )
                                 : Icon(Icons.smart_toy, size: _geminiImageSize * 1.1, color: Colors.white),
@@ -360,15 +373,15 @@ class _AboutScreenState extends State<AboutScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     'KI-Codierungs-Assistent',
-                    style: TextStyle(fontSize: 16, color: Colors.black87),
+                    style: TextStyle(fontSize: 16),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Dein treuer Pair-Programming Partner',
                     style: TextStyle(
                       fontSize: 14,
                       fontStyle: FontStyle.italic,
-                      color: Colors.black54,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -381,10 +394,14 @@ class _AboutScreenState extends State<AboutScreen> {
           const Divider(),
           const SizedBox(height: 20),
 
-          const Text(
+          Text(
             'EasyQuill ist eine smarte, mit viel Liebe zum Detail entwickelte Notizen-App.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black54, fontSize: 14, height: 1.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 14,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 20),
         ],

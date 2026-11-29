@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
 import '../../editor/screens/editor_screen.dart';
+import '../../editor/screens/markdown_editor_screen.dart';
 
 class ArchiveScreen extends StatefulWidget {
   const ArchiveScreen({super.key});
@@ -57,6 +58,10 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
             itemCount: archivedNotes.length,
             itemBuilder: (context, index) {
               final note = archivedNotes[index];
+              final isDarkCard =
+                  Color(note.backgroundColor).computeLuminance() < 0.5;
+              final cardTextColor = isDarkCard ? Colors.white : Colors.black87;
+              final cardSubColor = isDarkCard ? Colors.white70 : Colors.black54;
               return Card(
                 color: Color(note.backgroundColor),
                 margin: const EdgeInsets.only(bottom: 10),
@@ -65,19 +70,25 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                     note.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: cardTextColor,
+                    ),
                   ),
                   subtitle: Text(
                     note.toQuillDocument().toPlainText(),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: cardSubColor),
                   ),
                   onTap: () {
                     // Archivierte Notizen können trotzdem angesehen/bearbeitet werden
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => EditorScreen(note: note),
+                        builder: (context) => note.isMarkdown
+                            ? MarkdownEditorScreen(note: note)
+                            : EditorScreen(note: note),
                       ),
                     );
                   },
@@ -85,9 +96,9 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.unarchive,
-                          color: Colors.black87,
+                          color: cardTextColor,
                         ),
                         tooltip: 'Aus Archiv wiederherstellen',
                         onPressed: () {

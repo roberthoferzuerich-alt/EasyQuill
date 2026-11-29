@@ -56,25 +56,31 @@ class _TrashScreenState extends State<TrashScreen> {
             itemCount: deletedNotes.length,
             itemBuilder: (context, index) {
               final note = deletedNotes[index];
+              final isDarkCard =
+                  Color(note.backgroundColor).computeLuminance() < 0.5;
+              final cardTextColor = isDarkCard ? Colors.white : Colors.black87;
+              final cardSubColor = isDarkCard ? Colors.white70 : Colors.black54;
               return Card(
                 color: Color(
                   note.backgroundColor,
-                ).withOpacity(0.6), // Leicht ausgegraut
+                ).withValues(alpha: 0.6), // Leicht ausgegraut
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   title: Text(
                     note.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       decoration: TextDecoration.lineThrough,
+                      color: cardTextColor,
                     ),
                   ),
                   subtitle: Text(
                     note.toQuillDocument().toPlainText(),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: cardSubColor),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -104,10 +110,7 @@ class _TrashScreenState extends State<TrashScreen> {
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(context),
-                                  child: const Text(
-                                    'Abbrechen',
-                                    style: TextStyle(color: Colors.black54),
-                                  ),
+                                  child: const Text('Abbrechen'),
                                 ),
                                 TextButton(
                                   onPressed: () {

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -54,16 +55,37 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _loadViewPreference();
-    _loadCategories();
-    _loadSortPreference();
-    _loadDateFormatPreference();
+    _loadPreferences();
     _notesStream = _databaseService.listenToNotes();
+  }
+
+  // Lädt alle gespeicherten Einstellungen gebündelt beim Start
+  Future<void> _loadPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final savedIndex = prefs.getInt('sortMode') ?? 0;
+    final savedCategories = prefs.getStringList('user_categories');
+    final newCategories = [
+      'Alle',
+      ...(savedCategories ?? ['Privatleben', 'Einkaufen']),
+    ];
+    setState(() {
+      _isGridView = prefs.getBool('isGridView') ?? true;
+      _dateFormat = prefs.getString('dateFormat') ?? 'DD.MM.YYYY';
+      _sortMode = savedIndex >= 0 && savedIndex < NoteSortMode.values.length
+          ? NoteSortMode.values[savedIndex]
+          : NoteSortMode.updatedAtDesc;
+      _categories = newCategories;
+      if (_selectedCategoryIndex >= _categories.length) {
+        _selectedCategoryIndex = 0;
+      }
+    });
   }
 
   // Lädt die gespeicherte Ansicht beim Start der App
   Future<void> _loadViewPreference() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _isGridView = prefs.getBool('isGridView') ?? true; // Standard: true
     });
@@ -72,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Lädt das gewählte Datumsformat
   Future<void> _loadDateFormatPreference() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _dateFormat = prefs.getString('dateFormat') ?? 'DD.MM.YYYY';
     });
@@ -98,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Lädt die gespeicherte Sortierung
   Future<void> _loadSortPreference() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final savedIndex = prefs.getInt('sortMode') ?? 0;
     setState(() {
       _sortMode = savedIndex >= 0 && savedIndex < NoteSortMode.values.length
@@ -109,12 +133,17 @@ class _HomeScreenState extends State<HomeScreen> {
   // Lädt die Kategorien aus dem Speicher
   Future<void> _loadCategories() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final savedCategories = prefs.getStringList('user_categories');
+    final updatedCategories = [
+      'Alle',
+      ...(savedCategories ?? ['Privatleben', 'Einkaufen']),
+    ];
     setState(() {
-      _categories = [
-        'Alle',
-        ...(savedCategories ?? ['Privatleben', 'Einkaufen']),
-      ];
+      _categories = updatedCategories;
+      if (_selectedCategoryIndex >= _categories.length) {
+        _selectedCategoryIndex = 0;
+      }
     });
   }
 
@@ -137,14 +166,16 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            const DrawerHeader(
-              decoration: BoxDecoration(color: Colors.amber),
+            DrawerHeader(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+              ),
               child: Text(
                 'EasyQuill',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                 ),
               ),
             ),
@@ -280,7 +311,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     context: context,
                     builder: (context) => AlertDialog(
                       title: const Text('App beenden?'),
-                      content: const Text('Möchtest du die App wirklich schließen?'),
+                      content: const Text(
+                        'Möchtest du die App wirklich schließen?',
+                      ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
@@ -288,13 +321,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         TextButton(
                           onPressed: () {
-                            if (Platform.isAndroid || Platform.isIOS) {
+                            if (kIsWeb) {
+                              Navigator.pop(context);
+                            } else if (Platform.isAndroid || Platform.isIOS) {
                               SystemNavigator.pop();
                             } else {
                               exit(0);
                             }
                           },
-                          style: TextButton.styleFrom(foregroundColor: Colors.red),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.red,
+                          ),
                           child: const Text('Beenden'),
                         ),
                       ],
@@ -314,7 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.calendar_month, color: Colors.black87),
+            icon: const Icon(Icons.calendar_month),
             onPressed: () {
               Navigator.push(
                 context,
@@ -323,7 +360,7 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.search, color: Colors.black87),
+            icon: const Icon(Icons.search),
             onPressed: () async {
               final allNotes = await _databaseService.getAllNotes();
               if (context.mounted) {
@@ -339,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           PopupMenuButton<dynamic>(
-            icon: const Icon(Icons.more_vert, color: Colors.black87),
+            icon: const Icon(Icons.more_vert),
             onSelected: (value) {
               if (value is bool) {
                 setState(() {
@@ -358,7 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   value: false,
                   child: Row(
                     children: [
-                      Icon(Icons.view_agenda_outlined, color: Colors.black87),
+                      Icon(Icons.view_agenda_outlined),
                       SizedBox(width: 12),
                       Text('Listenansicht'),
                     ],
@@ -369,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   value: true,
                   child: Row(
                     children: [
-                      Icon(Icons.grid_view_outlined, color: Colors.black87),
+                      Icon(Icons.grid_view_outlined),
                       SizedBox(width: 12),
                       Text('Rasteransicht'),
                     ],
@@ -380,7 +417,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 value: 'show_sort_dialog',
                 child: Row(
                   children: [
-                    Icon(Icons.sort, color: Colors.black87),
+                    Icon(Icons.sort),
                     SizedBox(width: 12),
                     Text('Sortieren...'),
                   ],
@@ -390,7 +427,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 value: 'import_files',
                 child: Row(
                   children: [
-                    Icon(Icons.file_upload_outlined, color: Colors.black87),
+                    Icon(Icons.file_upload_outlined),
                     SizedBox(width: 12),
                     Text('Dateien importieren'),
                   ],
@@ -525,8 +562,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (context) =>
-                                          EditorScreen(note: note),
+                                      builder: (context) => note.isMarkdown
+                                          ? MarkdownEditorScreen(note: note)
+                                          : EditorScreen(note: note),
                                     ),
                                   ).then((_) => _loadCategories());
                                   return false; // Kachel schnappt zurück
@@ -539,16 +577,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                       'Möchtest du diese Notiz in den Papierkorb verschieben?',
                                     ),
                                     actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, false),
-                                        child: const Text(
-                                          'Abbrechen',
-                                          style: TextStyle(
-                                            color: Colors.black54,
-                                          ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          child: const Text('Abbrechen'),
                                         ),
-                                      ),
                                       TextButton(
                                         onPressed: () =>
                                             Navigator.pop(context, true),
@@ -708,9 +741,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   });
                 }
               },
-              selectedColor: Colors.amber, // Passt perfekt zu deinem Theme
+              selectedColor: Theme.of(context).colorScheme.primary,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : Colors.black87,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : Theme.of(context).colorScheme.onSurface,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
             ),
@@ -770,11 +805,26 @@ class _HomeScreenState extends State<HomeScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: CustomPaint(
           painter: BackgroundPatternPainter(
-            isLines: note.backgroundPattern == 'lines' || (note.backgroundPattern == null && note.tags.contains('Linien (Schule)')),
-            isGrid: note.backgroundPattern == 'grid' || (note.backgroundPattern == null && note.tags.contains('Karos (Mathe)')),
-            isDots: note.backgroundPattern == 'dots' || (note.backgroundPattern == null && note.tags.contains('Punkte')),
-            isMusic: note.backgroundPattern == 'music' || (note.backgroundPattern == null && note.tags.contains('Notenlinien')),
-            isCornell: note.backgroundPattern == 'cornell' || (note.backgroundPattern == null && note.tags.contains('Cornell-Methode')),
+            isLines:
+                note.backgroundPattern == 'lines' ||
+                (note.backgroundPattern == null &&
+                    note.tags.contains('Linien (Schule)')),
+            isGrid:
+                note.backgroundPattern == 'grid' ||
+                (note.backgroundPattern == null &&
+                    note.tags.contains('Karos (Mathe)')),
+            isDots:
+                note.backgroundPattern == 'dots' ||
+                (note.backgroundPattern == null &&
+                    note.tags.contains('Punkte')),
+            isMusic:
+                note.backgroundPattern == 'music' ||
+                (note.backgroundPattern == null &&
+                    note.tags.contains('Notenlinien')),
+            isCornell:
+                note.backgroundPattern == 'cornell' ||
+                (note.backgroundPattern == null &&
+                    note.tags.contains('Cornell-Methode')),
             backgroundColor: Color(note.backgroundColor),
             customOpacity: note.backgroundOpacity,
             isCard: true,
@@ -863,7 +913,6 @@ class _HomeScreenState extends State<HomeScreen> {
               Icon(
                 note.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                 size: 20,
-                color: Colors.black87,
               ),
               const SizedBox(width: 12),
               Text(note.isPinned ? 'Loslösen' : 'Anpinnen'),
@@ -874,7 +923,7 @@ class _HomeScreenState extends State<HomeScreen> {
           value: 'lock',
           child: Row(
             children: [
-              Icon(Icons.lock_outline, size: 20, color: Colors.black87),
+              Icon(Icons.lock_outline, size: 20),
               SizedBox(width: 12),
               Text('Sperre hinzufügen'),
             ],
@@ -884,7 +933,7 @@ class _HomeScreenState extends State<HomeScreen> {
           value: 'duplicate',
           child: Row(
             children: [
-              Icon(Icons.copy_outlined, size: 20, color: Colors.black87),
+              Icon(Icons.copy_outlined, size: 20),
               SizedBox(width: 12),
               Text('Duplizieren'),
             ],
@@ -894,7 +943,7 @@ class _HomeScreenState extends State<HomeScreen> {
           value: 'widget',
           child: Row(
             children: [
-              Icon(Icons.widgets_outlined, size: 20, color: Colors.black87),
+              Icon(Icons.widgets_outlined, size: 20),
               SizedBox(width: 12),
               Text('Widget hinzufügen'),
             ],
@@ -904,7 +953,7 @@ class _HomeScreenState extends State<HomeScreen> {
           value: 'archive',
           child: Row(
             children: [
-              Icon(Icons.archive_outlined, size: 20, color: Colors.black87),
+              Icon(Icons.archive_outlined, size: 20),
               SizedBox(width: 12),
               Text('Archivieren'),
             ],
@@ -914,7 +963,7 @@ class _HomeScreenState extends State<HomeScreen> {
           value: 'move',
           child: Row(
             children: [
-              Icon(Icons.folder_open_outlined, size: 20, color: Colors.black87),
+              Icon(Icons.folder_open_outlined, size: 20),
               SizedBox(width: 12),
               Text('Verschieben'),
             ],
@@ -924,7 +973,7 @@ class _HomeScreenState extends State<HomeScreen> {
           value: 'share',
           child: Row(
             children: [
-              Icon(Icons.share_outlined, size: 20, color: Colors.black87),
+              Icon(Icons.share_outlined, size: 20),
               SizedBox(width: 12),
               Text('Teilen'),
             ],
@@ -942,7 +991,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ],
     ).then((value) {
-      if (value == null) return;
+      if (value == null || !context.mounted) return;
 
       switch (value) {
         case 'pin':
@@ -958,6 +1007,12 @@ class _HomeScreenState extends State<HomeScreen> {
             updatedAt: DateTime.now(),
             tags: List.from(note.tags),
             isPinned: false, // Eine Kopie ist standardmäßig nicht angepinnt
+            fontFamily: note.fontFamily,
+            fontSizeMultiplier: note.fontSizeMultiplier,
+            isMarkdown: note.isMarkdown,
+            markdownText: note.markdownText,
+            backgroundPattern: note.backgroundPattern,
+            backgroundOpacity: note.backgroundOpacity,
           );
           _databaseService.saveNote(duplicateNote);
           break;
@@ -982,10 +1037,7 @@ class _HomeScreenState extends State<HomeScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Abbrechen',
-                    style: TextStyle(color: Colors.black54),
-                  ),
+                  child: const Text('Abbrechen'),
                 ),
                 TextButton(
                   onPressed: () {
@@ -1146,13 +1198,22 @@ class _HomeScreenState extends State<HomeScreen> {
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['txt', 'md'], // Erlaube Text- und Markdown-Dateien
+        withData: kIsWeb,
       );
 
-      if (result != null && result.files.single.path != null) {
-        final file = File(result.files.single.path!);
-        final content = await file.readAsString();
-        // Dateiname ohne Endung als Titel verwenden
-        final fileName = result.files.single.name;
+      if (result != null) {
+        final platformFile = result.files.single;
+        String content = '';
+        if (kIsWeb || platformFile.bytes != null) {
+          if (platformFile.bytes != null) {
+            content = utf8.decode(platformFile.bytes!);
+          }
+        } else if (platformFile.path != null) {
+          final file = File(platformFile.path!);
+          content = await file.readAsString();
+        }
+
+        final fileName = platformFile.name;
         final title = fileName.replaceAll(
           RegExp(r'\.(txt|md)$', caseSensitive: false),
           '',

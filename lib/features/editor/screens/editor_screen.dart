@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -19,6 +19,8 @@ import 'package:flutter_quill_extensions/src/editor/image/image_load_utils.dart'
 import 'package:flutter_quill/internal.dart' as quill_internal;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import '../widgets/image_crop_dialog.dart';
 import '../../../theme/background_pattern_painter.dart';
 
 class EditorScreen extends StatefulWidget {
@@ -88,6 +90,7 @@ class _EditorScreenState extends State<EditorScreen> {
   Future<void> _loadDefaultFontSettings() async {
     if (widget.note == null) {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
       setState(() {
         _fontFamily = prefs.getString('defaultFontFamily') ?? 'Standard';
       });
@@ -104,6 +107,7 @@ class _EditorScreenState extends State<EditorScreen> {
   // Lädt die verfügbaren Kategorien aus dem Speicher
   Future<void> _loadAvailableCategories() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final savedCategories = prefs.getStringList('user_categories');
     setState(() {
       _availableCategories = savedCategories ?? ['Privatleben', 'Einkaufen'];
@@ -116,6 +120,7 @@ class _EditorScreenState extends State<EditorScreen> {
   Future<void> _loadCustomBackgrounds() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
       final String? jsonStr = prefs.getString('custom_widget_backgrounds');
       if (jsonStr != null) {
         final List<dynamic> decoded = jsonDecode(jsonStr);
@@ -185,6 +190,49 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
+  Future<void> _pickAndInsertImage() async {
+    try {
+      final picker = ImagePicker();
+      final imgFile = await picker.pickImage(source: ImageSource.gallery);
+      if (imgFile == null) return;
+
+      String imagePath = imgFile.path;
+      if (!kIsWeb) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final fileName = '${DateTime.now().millisecondsSinceEpoch}_${imgFile.path.split(RegExp(r"[\\/]")).last}';
+        final localFile = await File(imgFile.path).copy('${appDir.path}/$fileName');
+        imagePath = localFile.path;
+      }
+
+      if (mounted) {
+        final cropped = await ImageCropDialog.show(context, imagePath);
+        if (cropped != null && cropped.isNotEmpty) {
+          imagePath = cropped;
+        }
+      }
+
+      final index = _quillController.selection.baseOffset < 0
+          ? _quillController.document.length
+          : _quillController.selection.baseOffset;
+      final length = _quillController.selection.extentOffset < 0
+          ? 0
+          : _quillController.selection.extentOffset - index;
+
+      _quillController.replaceText(
+        index,
+        length,
+        quill.BlockEmbed.image(imagePath),
+        null,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Fehler beim Einfügen des Bildes: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Automatische Anpassung von Text- und Icon-Farben, falls ein dunkler Hintergrund gewählt wurde
@@ -233,6 +281,21 @@ class _EditorScreenState extends State<EditorScreen> {
               icon: const Icon(Icons.palette_outlined),
               onPressed: _showColorPicker,
             ),
+            // Trennlinie
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12.0),
+              child: VerticalDivider(
+                color: textColor.withOpacity(0.3),
+                thickness: 1,
+                width: 16,
+              ),
+            ),
+            // Bild einfügen Button
+            IconButton(
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              tooltip: 'Bild einfügen',
+              onPressed: _pickAndInsertImage,
+            ),
             // Export-Menü
             PopupMenuButton<String>(
               icon: Icon(Icons.more_vert, color: textColor),
@@ -245,6 +308,9 @@ class _EditorScreenState extends State<EditorScreen> {
                   case 'export_pdf':
                     _exportPdf();
                     break;
+                  case 'insert_image':
+                    _pickAndInsertImage();
+                    break;
                 }
               },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -255,6 +321,17 @@ class _EditorScreenState extends State<EditorScreen> {
                 const PopupMenuItem<String>(
                   value: 'export_pdf',
                   child: Text('Export als PDF'),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem<String>(
+                  value: 'insert_image',
+                  child: Row(
+                    children: [
+                      Icon(Icons.image_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Bild einfügen'),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -411,6 +488,10 @@ class _EditorScreenState extends State<EditorScreen> {
                             source: ImageSource.gallery,
                           );
                           if (imgFile == null) return null;
+
+                          if (kIsWeb) {
+                            return imgFile.path;
+                          }
 
                           // Lokales Verzeichnis holen und das Bild dorthin kopieren
                           final appDir = await getApplicationDocumentsDirectory();
@@ -890,7 +971,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final textController = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -903,11 +984,8 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Abbrechen',
-                style: TextStyle(color: Colors.black54),
-              ),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen'),
             ),
             TextButton(
               onPressed: () async {
@@ -924,10 +1002,13 @@ class _EditorScreenState extends State<EditorScreen> {
                     updatedCategories,
                   );
 
+                  if (!mounted) return;
                   setState(() {
                     _availableCategories = updatedCategories;
                   });
-                  Navigator.pop(context);
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
                   _showCategoryPicker();
                 }
               },
@@ -939,7 +1020,7 @@ class _EditorScreenState extends State<EditorScreen> {
           ],
         );
       },
-    );
+    ).then((_) => textController.dispose());
   }
 
   // Öffnet den Dialog für Datum & Uhrzeit
@@ -950,12 +1031,12 @@ class _EditorScreenState extends State<EditorScreen> {
       firstDate: DateTime.now(),
       lastDate: DateTime(2030),
     );
-    if (date == null) return;
+    if (date == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_reminderAt ?? DateTime.now()),
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
       _reminderAt = DateTime(
         date.year,
@@ -1002,15 +1083,20 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   ImageProvider _getImageProvider(String source) {
-    if (source.startsWith('http://') || source.startsWith('https://')) {
+    if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('blob:') || source.startsWith('data:')) {
+      if (source.startsWith('data:')) {
+        final cleanSource = source.contains('base64,') ? source.split('base64,')[1] : source;
+        return MemoryImage(base64.decode(cleanSource));
+      }
       return NetworkImage(source);
-    } else if (source.startsWith('/') || source.contains(':\\') || source.contains(':/')) {
+    } else if (!kIsWeb && (source.startsWith('/') || source.contains(':\\') || source.contains(':/'))) {
       return FileImage(File(source));
     } else {
       try {
         final cleanSource = source.contains('base64,') ? source.split('base64,')[1] : source;
         return MemoryImage(base64.decode(cleanSource));
       } catch (e) {
+        if (kIsWeb) return NetworkImage(source);
         return FileImage(File(source));
       }
     }
@@ -1286,6 +1372,25 @@ class _EditorScreenState extends State<EditorScreen> {
                         },
                       ),
                       _buildActionButton(
+                        icon: Icons.crop,
+                        label: 'Zuschneiden',
+                        textColor: textColor,
+                        onTap: () async {
+                          Navigator.pop(context);
+                          final croppedDataUrl = await ImageCropDialog.show(context, imageSource);
+                          if (croppedDataUrl != null && croppedDataUrl.isNotEmpty && mounted) {
+                            _quillController
+                              ..skipRequestKeyboard = true
+                              ..replaceText(
+                                embedOffset,
+                                1,
+                                quill.BlockEmbed.image(croppedDataUrl),
+                                null,
+                              );
+                          }
+                        },
+                      ),
+                      _buildActionButton(
                         icon: Icons.copy,
                         label: 'Kopieren',
                         textColor: textColor,
@@ -1298,7 +1403,7 @@ class _EditorScreenState extends State<EditorScreen> {
                             if (imageBytes != null) {
                               await quill_internal.ClipboardServiceProvider.instance.copyImage(imageBytes);
                               if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                ScaffoldMessenger.of(this.context).showSnackBar(
                                   const SnackBar(content: Text('Bild in Zwischenablage kopiert!')),
                                 );
                               }
@@ -1308,7 +1413,7 @@ class _EditorScreenState extends State<EditorScreen> {
                           } catch (e) {
                             await Clipboard.setData(ClipboardData(text: imageSource));
                             if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              ScaffoldMessenger.of(this.context).showSnackBar(
                                   const SnackBar(content: Text('Bildpfad kopiert!')),
                               );
                             }
@@ -1321,7 +1426,33 @@ class _EditorScreenState extends State<EditorScreen> {
                         textColor: textColor,
                         onTap: () async {
                           Navigator.pop(context);
-                          await Share.shareXFiles([XFile(imageSource)], subject: 'Bild teilen');
+                          try {
+                            if (imageSource.startsWith('data:')) {
+                              final cleanSource = imageSource.contains('base64,')
+                                  ? imageSource.split('base64,')[1]
+                                  : imageSource;
+                              final bytes = base64.decode(cleanSource);
+                              if (kIsWeb) {
+                                await Share.shareXFiles(
+                                  [XFile.fromData(bytes, name: 'bild.png', mimeType: 'image/png')],
+                                  subject: 'Bild teilen',
+                                );
+                              } else {
+                                final tempDir = await getTemporaryDirectory();
+                                final tempFile = File('${tempDir.path}/shared_image_${DateTime.now().millisecondsSinceEpoch}.png');
+                                await tempFile.writeAsBytes(bytes);
+                                await Share.shareXFiles([XFile(tempFile.path)], subject: 'Bild teilen');
+                              }
+                            } else {
+                              await Share.shareXFiles([XFile(imageSource)], subject: 'Bild teilen');
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                SnackBar(content: Text('Fehler beim Teilen des Bildes: $e')),
+                              );
+                            }
+                          }
                         },
                       ),
                       _buildActionButton(
@@ -1364,6 +1495,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final title = _titleController.text.trim().isEmpty
         ? 'Notiz'
         : _titleController.text.trim();
+    final escapedTitle = const HtmlEscape().convert(title);
 
     final styledHtml =
         '''
@@ -1371,7 +1503,7 @@ class _EditorScreenState extends State<EditorScreen> {
 <html lang="de">
   <head>
     <meta charset="utf-8">
-    <title>$title</title>
+    <title>$escapedTitle</title>
     <style>
       body { font-family: sans-serif; padding: 20px; line-height: 1.5; }
       h1, h2, h3 { color: #333; }
@@ -1388,6 +1520,12 @@ class _EditorScreenState extends State<EditorScreen> {
 
     try {
       final safeTitle = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      if (kIsWeb) {
+        await Share.shareXFiles([
+          XFile.fromData(utf8.encode(styledHtml), name: '$safeTitle.html', mimeType: 'text/html'),
+        ], subject: 'HTML Export: $title');
+        return;
+      }
       final directory = await getTemporaryDirectory();
       final file = File('${directory.path}/$safeTitle.html');
       await file.writeAsString(styledHtml);
@@ -1402,6 +1540,30 @@ class _EditorScreenState extends State<EditorScreen> {
         ).showSnackBar(SnackBar(content: Text('Fehler beim HTML-Export: $e')));
       }
     }
+  }
+
+  Future<pw.ImageProvider?> _fetchPdfImage(String source) async {
+    try {
+      if (source.startsWith('data:image/')) {
+        final cleanSource = source.contains('base64,') ? source.split('base64,')[1] : source;
+        final bytes = base64.decode(cleanSource);
+        return pw.MemoryImage(bytes);
+      } else if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('blob:')) {
+        final res = await http.get(Uri.parse(source));
+        if (res.statusCode == 200) {
+          return pw.MemoryImage(res.bodyBytes);
+        }
+      } else if (!kIsWeb) {
+        final file = File(source);
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          return pw.MemoryImage(bytes);
+        }
+      }
+    } catch (e) {
+      debugPrint('PDF Image Fetch Error: $e');
+    }
+    return null;
   }
 
   Future<Uint8List> _generateNativePdf(PdfPageFormat format) async {
@@ -1423,15 +1585,51 @@ class _EditorScreenState extends State<EditorScreen> {
     widgets.add(pw.SizedBox(height: 10));
 
     final doc = _quillController.document;
-    for (final block in doc.root.children) {
-      if (block is quill.Line) {
-        final text = block.toPlainText().trim();
-        if (text.isEmpty) {
+    for (final node in doc.root.children) {
+      if (node is quill.Line) {
+        final List<pw.InlineSpan> spans = [];
+        for (final child in node.children) {
+          if (child is quill.Embed) {
+            if (child.value.type == 'image') {
+              final imageSource = child.value.data.toString();
+              final pdfImage = await _fetchPdfImage(imageSource);
+              if (pdfImage != null) {
+                widgets.add(
+                  pw.Container(
+                    alignment: pw.Alignment.center,
+                    margin: const pw.EdgeInsets.symmetric(vertical: 8),
+                    child: pw.Image(pdfImage, height: 300),
+                  ),
+                );
+              }
+            }
+          } else if (child is quill.Leaf) {
+            final leafText = child.toPlainText();
+            final leafStyle = child.style;
+            final isBold = leafStyle.containsKey('bold');
+            final isItalic = leafStyle.containsKey('italic');
+            final isUnderline = leafStyle.containsKey('underline');
+
+            spans.add(
+              pw.TextSpan(
+                text: leafText,
+                style: pw.TextStyle(
+                  fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                  fontStyle: isItalic ? pw.FontStyle.italic : pw.FontStyle.normal,
+                  decoration: isUnderline ? pw.TextDecoration.underline : pw.TextDecoration.none,
+                ),
+              ),
+            );
+          }
+        }
+
+        final text = node.toPlainText().trim();
+        if (text.isEmpty && spans.isEmpty) {
           widgets.add(pw.SizedBox(height: 5));
           continue;
         }
 
-        final style = block.style;
+        final style = node.style;
         final isHeader1 = style.containsKey('header') && style.attributes['header']?.value == 1;
         final isHeader2 = style.containsKey('header') && style.attributes['header']?.value == 2;
         final isList = style.containsKey('list');
@@ -1472,30 +1670,28 @@ class _EditorScreenState extends State<EditorScreen> {
               ),
             ),
           );
-        } else {
-          // Normaler Text mit Inline-Stilen (Fett, Kursiv, Unterstrichen)
-          final List<pw.InlineSpan> spans = [];
-          for (final child in block.children) {
-            if (child is quill.Leaf) {
-              final leafText = child.toPlainText();
-              final leafStyle = child.style;
-              final isBold = leafStyle.containsKey('bold');
-              final isItalic = leafStyle.containsKey('italic');
-              final isUnderline = leafStyle.containsKey('underline');
-
-              spans.add(
-                pw.TextSpan(
-                  text: leafText,
-                  style: pw.TextStyle(
-                    fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
-                    fontStyle: isItalic ? pw.FontStyle.italic : pw.FontStyle.normal,
-                    decoration: isUnderline ? pw.TextDecoration.underline : pw.TextDecoration.none,
-                  ),
-                ),
-              );
+        } else if (spans.isNotEmpty) {
+          widgets.add(pw.RichText(text: pw.TextSpan(children: spans)));
+        }
+      } else if (node is quill.Block) {
+        for (final line in node.children) {
+          if (line is quill.Line) {
+            for (final child in line.children) {
+              if (child is quill.Embed && child.value.type == 'image') {
+                final imageSource = child.value.data.toString();
+                final pdfImage = await _fetchPdfImage(imageSource);
+                if (pdfImage != null) {
+                  widgets.add(
+                    pw.Container(
+                      alignment: pw.Alignment.center,
+                      margin: const pw.EdgeInsets.symmetric(vertical: 8),
+                      child: pw.Image(pdfImage, height: 300),
+                    ),
+                  );
+                }
+              }
             }
           }
-          widgets.add(pw.RichText(text: pw.TextSpan(children: spans)));
         }
       }
     }
@@ -1513,9 +1709,10 @@ class _EditorScreenState extends State<EditorScreen> {
     final title = _titleController.text.trim().isEmpty
         ? 'Notiz'
         : _titleController.text.trim();
+    final safeTitle = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
     try {
       final pdfBytes = await _generateNativePdf(PdfPageFormat.a4);
-      await Printing.sharePdf(bytes: pdfBytes, filename: '$title.pdf');
+      await Printing.sharePdf(bytes: pdfBytes, filename: '$safeTitle.pdf');
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -1603,15 +1800,20 @@ class CustomImageEmbedBuilder extends quill.EmbedBuilder {
   }
 
   ImageProvider _getImageProvider(String source) {
-    if (source.startsWith('http://') || source.startsWith('https://')) {
+    if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('blob:') || source.startsWith('data:')) {
+      if (source.startsWith('data:')) {
+        final cleanSource = source.contains('base64,') ? source.split('base64,')[1] : source;
+        return MemoryImage(base64.decode(cleanSource));
+      }
       return NetworkImage(source);
-    } else if (source.startsWith('/') || source.contains(':\\') || source.contains(':/')) {
+    } else if (!kIsWeb && (source.startsWith('/') || source.contains(':\\') || source.contains(':/'))) {
       return FileImage(File(source));
     } else {
       try {
         final cleanSource = source.contains('base64,') ? source.split('base64,')[1] : source;
         return MemoryImage(base64.decode(cleanSource));
       } catch (e) {
+        if (kIsWeb) return NetworkImage(source);
         return FileImage(File(source));
       }
     }

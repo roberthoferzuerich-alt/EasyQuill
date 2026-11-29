@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
 import '../../editor/screens/editor_screen.dart';
+import '../../editor/screens/markdown_editor_screen.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -30,6 +31,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Future<void> _loadStartOfWeek() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final value = prefs.getString('startOfWeek') ?? 'monday';
     setState(() {
       if (value == 'sunday') {
@@ -139,6 +141,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         itemCount: notesForSelectedDay.length,
                         itemBuilder: (context, index) {
                           final note = notesForSelectedDay[index];
+                          final isDarkCard =
+                              Color(note.backgroundColor).computeLuminance() <
+                              0.5;
+                          final cardTextColor = isDarkCard
+                              ? Colors.white
+                              : Colors.black87;
+                          final cardSubColor = isDarkCard
+                              ? Colors.white70
+                              : Colors.black54;
                           return Card(
                             margin: const EdgeInsets.only(bottom: 10),
                             color: Color(note.backgroundColor),
@@ -147,21 +158,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 note.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
+                                  color: cardTextColor,
                                 ),
                               ),
                               subtitle: Text(
                                 note.toQuillDocument().toPlainText(),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: cardSubColor),
                               ),
                               onTap: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) =>
-                                        EditorScreen(note: note),
+                                    builder: (context) => note.isMarkdown
+                                        ? MarkdownEditorScreen(note: note)
+                                        : EditorScreen(note: note),
                                   ),
                                 );
                               },

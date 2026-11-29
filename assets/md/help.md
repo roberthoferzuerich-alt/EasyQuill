@@ -57,7 +57,7 @@ Für Entwickler und Freunde des schnellen, ablenkungsfreien Schreibens:
 Wische auf dem Homescreen vom linken Rand zur Mitte oder tippe auf das Menü-Icon, um das Hauptmenü zu öffnen.
 
 * **📅 Kalender:** Zeigt dir übersichtlich an, an welchen Tagen du welche Notizen erstellt hast. Tippe auf ein Datum mit einem Punkt, um die Notizen dieses Tages zu sehen.
-* **⏰ Erinnerungen:** Setze im Editor über das **Wecker-Symbol** ein Datum und eine Uhrzeit. Auf der Startseite siehst du dann ein kleines Wecker-Icon bei der Notiz. *(Push-Benachrichtigungen folgen in Kürze).*
+* **⏰ Erinnerungen:** Setze im Editor über das **Wecker-Symbol** ein Datum und eine Uhrzeit. EasyQuill plant automatisch eine lokale Push-Benachrichtigung (auch wenn die App geschlossen ist) und zeigt ein Wecker-Icon bei der Notiz an. Beim Archivieren oder Löschen der Notiz wird die Erinnerung automatisch storniert.
 * **📦 Archivieren:** Verstecke Notizen vom Startbildschirm, ohne sie zu löschen. Archivierte Notizen findest du im Hauptmenü unter "Archivieren" wieder.
 * **🗑️ Papierkorb:** Gelöschte Notizen landen zunächst im Papierkorb. Von dort kannst du sie entweder endgültig löschen oder wiederherstellen.
 * **📱 Widget-Stil:** EasyQuill erlaubt es dir, Widgets für deinen Handy-Homescreen vorzubereiten. Wähle Farben und Stile (z.B. "Dunkler Header" oder "Grüner Header"), um deine Notizen später als Widget auf dem Startbildschirm zu platzieren.
@@ -68,3 +68,13 @@ Wische auf dem Homescreen vom linken Rand zur Mitte oder tippe auf das Menü-Ico
 
 * **Suchen:** Nutze die Lupe auf dem Startbildschirm. EasyQuill durchsucht dabei sowohl die Titel als auch den gesamten Textinhalt deiner Notizen in Echtzeit.
 * **Teilen & Duplizieren:** Halte eine Notiz auf dem Startbildschirm lange gedrückt, um ein Kontextmenü zu öffnen. Von hier aus kannst du Notizen schnell duplizieren, archivieren, löschen oder den Text mit anderen Apps teilen (z.B. per WhatsApp oder E-Mail).
+
+---
+
+## 💾 6. Backup & Wiederherstellung
+
+In den **Einstellungen → Backup & Wiederherstellung** hast du volle Kontrolle über deine Daten:
+
+* **Lokales Backup (`.isar`):** Erstelle jederzeit eine lokale Sicherung deiner kompletten Datenbank. Du kannst ältere Stände mit automatischem Rollback-Schutz wiederherstellen, teilen oder als Datei exportieren.
+* **Automatisches Backup:** Aktiviere automatische Sicherungen und wähle das gewünschte Intervall (*Täglich*, *Alle 3 Tage*, *Wöchentlich* oder *Alle 14 Tage*). EasyQuill behält automatisch die letzten 5 automatischen Sicherungen (`Auto`-Kennzeichnung) und lässt deine manuellen Backups unberührt.
+* **JSON-Export & -Import:** Exportiere alle Notizen in eine plattform- und datenbankunabhängige `.json`-Datei (ideal für Gerätewechsel oder Langzeit-Archive). Beim Import kannst du wählen, ob die Notizen **hinzugefügt** oder alle bestehenden Notizen **ersetzt** werden sollen.

@@ -1,159 +1,219 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:isar/isar.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note_model.dart';
+import 'database_backend.dart';
+import 'database_backend_factory.dart';
+import 'notification_service.dart';
 
 class DatabaseService {
-  // Eine einzige, geteilte Instanz der Datenbank (Singleton-Muster)
-  static late Isar _isar;
+  static DatabaseBackend _backend = createDatabaseBackend();
+
+  static const String autoBackupEnabledKey = 'auto_backup_enabled';
+  static const String autoBackupIntervalDaysKey = 'auto_backup_interval_days';
+  static const String lastAutoBackupKey = 'last_auto_backup_iso';
+  static const String autoBackupPrefix = 'auto_backup';
+  static const int defaultAutoBackupIntervalDays = 7;
+  static const int maxAutoBackups = 5;
+
+  @visibleForTesting
+  static void setBackendForTesting(DatabaseBackend backend) {
+    _backend = backend;
+  }
 
   // Initialisiere die Datenbank (wird in der main.dart aufgerufen)
   static Future<void> initialize() async {
-    // Holt das korrekte Dokumenten-Verzeichnis des jeweiligen Betriebssystems (iOS/Android)
-    final dir = await getApplicationDocumentsDirectory();
-
-    // Öffnet Isar mit unserem NoteModel-Schema
-    _isar = await Isar.open([NoteModelSchema], directory: dir.path);
+    await _backend.initialize();
   }
 
   // --- CRUD OPERATIONEN ---
 
-  // 1. Alle Notizen abrufen (sortiert nach "Angepinnt" und dann nach Aktualisierungsdatum)
   Future<List<NoteModel>> getAllNotes() async {
-    return await _isar.noteModels.where().findAll();
+    return await _backend.getAllNotes();
   }
 
-  // 2. Eine Notiz speichern oder aktualisieren (Upsert)
   Future<void> saveNote(NoteModel note) async {
-    await _isar.writeTxn(() async {
-      await _isar.noteModels.put(note);
-    });
+    await _backend.saveNote(note);
+    await NotificationService.syncNoteReminder(note);
   }
 
-  // 3. Eine Notiz löschen
   Future<void> deleteNote(int id) async {
-    await _isar.writeTxn(() async {
-      await _isar.noteModels.delete(id);
-    });
+    await _backend.deleteNote(id);
+    await NotificationService.cancelReminder(id);
   }
 
-  // 4. Echtzeit-Stream: Benachrichtigt die UI automatisch bei Änderungen
   Stream<List<NoteModel>> listenToNotes() async* {
-    // Zuerst den aktuellen Datenbestand senden (entspricht fireImmediately)
     yield await getAllNotes();
-    // watchLazy() triggert bei absolut jeder Änderung der Collection zuverlässig
-    await for (final _ in _isar.noteModels.watchLazy()) {
-      yield await getAllNotes();
-    }
+    yield* _backend.notesStream;
   }
 
-  // --- BACKUP & RESTORE ---
+  // --- BACKUP & RESTORE (.isar) ---
 
-  // Backup der Isar-Datenbank erstellen
   static Future<void> createBackup(String targetPath) async {
-    final file = File(targetPath);
-    if (await file.exists()) {
-      await file.delete();
-    }
-    await _isar.copyToFile(targetPath);
+    if (kIsWeb) return;
+    await _backend.createBackup(targetPath);
   }
 
-  // Holt die Backup-Datenbank als Bytes (wichtig für Android/iOS)
   static Future<Uint8List> getBackupBytes() async {
-    final tempDir = await getTemporaryDirectory();
-    final tempPath = '${tempDir.path}/temp_backup.isar';
-    final tempFile = File(tempPath);
-    if (await tempFile.exists()) {
-      await tempFile.delete();
-    }
-    await _isar.copyToFile(tempPath);
-    final bytes = await tempFile.readAsBytes();
-    await tempFile.delete();
-    return bytes;
+    return await _backend.getBackupBytes();
   }
 
-  // Liefert das Verzeichnis für lokale Backups
   static Future<Directory> getBackupsDirectory() async {
-    final docDir = await getApplicationDocumentsDirectory();
-    final backupsDir = Directory('${docDir.path}/backups');
-    if (!await backupsDir.exists()) {
-      await backupsDir.create(recursive: true);
-    }
-    return backupsDir;
+    final path = await _backend.getBackupsDirectoryPath();
+    return Directory(path);
   }
 
-  // Erstellt ein neues lokales Backup mit Zeitstempel
-  static Future<File> createLocalBackup() async {
-    final backupsDir = await getBackupsDirectory();
-    final now = DateTime.now();
-    final year = now.year;
-    final month = now.month.toString().padLeft(2, '0');
-    final day = now.day.toString().padLeft(2, '0');
-    final hour = now.hour.toString().padLeft(2, '0');
-    final minute = now.minute.toString().padLeft(2, '0');
-    final second = now.second.toString().padLeft(2, '0');
-    final filename =
-        'backup_${year}_${month}_${day}_${hour}_${minute}_$second.isar';
-    final backupFile = File('${backupsDir.path}/$filename');
-
-    await _isar.copyToFile(backupFile.path);
-    return backupFile;
+  static Future<File> createLocalBackup({String prefix = 'backup'}) async {
+    final path = await _backend.createLocalBackup(prefix: prefix);
+    return File(path);
   }
 
-  // Liefert alle lokalen Backup-Dateien (neueste zuerst)
   static Future<List<File>> getLocalBackups() async {
-    final backupsDir = await getBackupsDirectory();
-    if (!await backupsDir.exists()) return [];
-
-    final List<File> files = backupsDir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.isar'))
-        .toList();
-
-    // Nach Änderungsdatum sortieren (neueste zuerst)
-    files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-    return files;
+    final paths = await _backend.getLocalBackupPaths();
+    return paths.map(File.new).toList();
   }
 
-  // Löscht ein Backup
   static Future<void> deleteBackup(String path) async {
-    final file = File(path);
-    if (await file.exists()) {
-      await file.delete();
+    if (kIsWeb) return;
+    await _backend.deleteBackup(path);
+  }
+
+  static Future<bool> restoreBackup(String backupPath) async {
+    if (kIsWeb) return false;
+    final restored = await _backend.restoreBackup(backupPath);
+    if (restored) {
+      final notes = await _backend.getAllNotes();
+      await NotificationService.rescheduleAllReminders(notes);
+    }
+    return restored;
+  }
+
+  // --- AUTOMATISCHE BACKUPS ---
+
+  static Future<bool> isAutoBackupEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(autoBackupEnabledKey) ?? true;
+  }
+
+  static Future<void> setAutoBackupEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(autoBackupEnabledKey, enabled);
+  }
+
+  static Future<int> getAutoBackupIntervalDays() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(autoBackupIntervalDaysKey) ??
+        defaultAutoBackupIntervalDays;
+  }
+
+  static Future<void> setAutoBackupIntervalDays(int days) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(autoBackupIntervalDaysKey, days.clamp(1, 30));
+  }
+
+  static Future<DateTime?> getLastAutoBackupTime() async {
+    final prefs = await SharedPreferences.getInstance();
+    final iso = prefs.getString(lastAutoBackupKey);
+    if (iso == null || iso.isEmpty) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  /// Erstellt automatisch ein lokales Backup, wenn das Intervall abgelaufen ist,
+  /// und behält maximal [maxAutoBackups] automatische Sicherungen.
+  static Future<File?> runAutoBackupIfDue({DateTime? now}) async {
+    if (kIsWeb) return null;
+    final enabled = await isAutoBackupEnabled();
+    if (!enabled) return null;
+
+    final current = now ?? DateTime.now();
+    final intervalDays = await getAutoBackupIntervalDays();
+    final lastBackup = await getLastAutoBackupTime();
+
+    if (lastBackup != null &&
+        current.difference(lastBackup) < Duration(days: intervalDays)) {
+      return null;
+    }
+
+    final notes = await _backend.getAllNotes();
+    if (notes.isEmpty) return null;
+
+    final createdPath =
+        await _backend.createLocalBackup(prefix: autoBackupPrefix);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(lastAutoBackupKey, current.toIso8601String());
+
+    await _pruneOldAutoBackups();
+    return File(createdPath);
+  }
+
+  static Future<void> _pruneOldAutoBackups() async {
+    final allPaths = await _backend.getLocalBackupPaths();
+    final autoPaths = allPaths.where((p) {
+      final name = p.split('/').last.split('\\').last;
+      return name.startsWith('${autoBackupPrefix}_') && name.endsWith('.isar');
+    }).toList();
+
+    if (autoPaths.length <= maxAutoBackups) return;
+    for (final oldPath in autoPaths.skip(maxAutoBackups)) {
+      await _backend.deleteBackup(oldPath);
     }
   }
 
-  // Backup der Isar-Datenbank wiederherstellen
-  static Future<bool> restoreBackup(String backupPath) async {
-    try {
-      final backupFile = File(backupPath);
-      if (!await backupFile.exists()) return false;
+  // --- DATENBANK-UNABHÄNGIGER JSON EXPORT / IMPORT ---
 
-      // 1. Isar schließen
-      await _isar.close();
+  static Future<String> exportNotesToJson() async {
+    final notes = await _backend.getAllNotes();
+    final payload = {
+      'format': 'easy_quill_backup',
+      'version': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'count': notes.length,
+      'notes': notes.map((n) => n.toJson()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
 
-      // 2. Bestehende Datenbankdatei überschreiben
-      final dir = await getApplicationDocumentsDirectory();
-      final dbFile = File('${dir.path}/default.isar');
-
-      if (await dbFile.exists()) {
-        await dbFile.delete();
-      }
-
-      await backupFile.copy(dbFile.path);
-
-      // 3. Isar wieder initialisieren/öffnen
-      _isar = await Isar.open([NoteModelSchema], directory: dir.path);
-      return true;
-    } catch (e) {
-      // Im Fehlerfall versuchen, Isar wieder zu öffnen
-      try {
-        final dir = await getApplicationDocumentsDirectory();
-        _isar = await Isar.open([NoteModelSchema], directory: dir.path);
-      } catch (_) {}
-      return false;
+  /// Importiert Notizen aus einer JSON-Exportdatei.
+  /// Bei [replaceExisting] = true werden alle bestehenden Notizen ersetzt,
+  /// andernfalls werden die importierten Notizen als neue Einträge hinzugefügt.
+  static Future<int> importNotesFromJson(
+    String jsonContent, {
+    bool replaceExisting = false,
+  }) async {
+    final decoded = jsonDecode(jsonContent);
+    List<dynamic> rawNotes;
+    if (decoded is Map<String, dynamic> && decoded['notes'] is List) {
+      rawNotes = decoded['notes'] as List<dynamic>;
+    } else if (decoded is List) {
+      rawNotes = decoded;
+    } else {
+      throw const FormatException('Ungültiges JSON-Backup-Format.');
     }
+
+    final parsedNotes = <NoteModel>[];
+    for (final item in rawNotes) {
+      if (item is Map<String, dynamic>) {
+        final note = NoteModel.fromJson(item);
+        if (!replaceExisting) {
+          note.id = NoteModel.autoIncrementId;
+        }
+        parsedNotes.add(note);
+      }
+    }
+
+    if (replaceExisting) {
+      await _backend.replaceAllNotes(parsedNotes);
+    } else {
+      for (final note in parsedNotes) {
+        await _backend.saveNote(note);
+      }
+    }
+
+    final allNotes = await _backend.getAllNotes();
+    await NotificationService.rescheduleAllReminders(allNotes);
+    return parsedNotes.length;
   }
 }

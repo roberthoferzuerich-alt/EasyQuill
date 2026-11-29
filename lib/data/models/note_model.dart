@@ -1,58 +1,10 @@
 import 'dart:convert';
-import 'package:isar/isar.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 
-// Diese Zeile ist essenziell für den Code-Generator (build_runner)
-part 'note_model.g.dart';
+import 'note_model_io.dart' if (dart.library.js_interop) 'note_model_web.dart';
+export 'note_model_io.dart' if (dart.library.js_interop) 'note_model_web.dart';
 
-@collection
-class NoteModel {
-  Id id = Isar.autoIncrement; // Automatische ID von Isar
-
-  String title;
-
-  // Hier speichern wir das Delta-Format von Quill als JSON-String
-  String contentJson;
-
-  // Farbe als Hex-Int (z.B. 0xFFFFA726 für Orange)
-  int backgroundColor;
-
-  DateTime createdAt;
-  DateTime updatedAt;
-
-  List<String> tags;
-  bool isPinned;
-  bool isDeleted;
-  bool isArchived;
-  String fontFamily;
-  double fontSizeMultiplier;
-  bool isMarkdown;
-  String markdownText;
-  DateTime? reminderAt;
-  String? backgroundPattern;
-  double? backgroundOpacity;
-
-  NoteModel({
-    required this.title,
-    required this.contentJson,
-    this.backgroundColor = 0xFFFFFFFF, // Standardmäßig weiß
-    required this.createdAt,
-    required this.updatedAt,
-    this.tags = const [],
-    this.isPinned = false,
-    this.isDeleted = false,
-    this.isArchived = false,
-    this.fontFamily = 'Standard',
-    this.fontSizeMultiplier = 1.0,
-    this.isMarkdown = false,
-    this.markdownText = '',
-    this.reminderAt,
-    this.backgroundPattern,
-    this.backgroundOpacity,
-  });
-}
-
-// Extension für die einfache Konvertierung zwischen Isar und Flutter Quill
+// Extension für die einfache Konvertierung zwischen NoteModel und Flutter Quill
 extension NoteModelMapping on NoteModel {
   // Wandelt den gespeicherten JSON-String in ein Quill-Dokument um
   quill.Document toQuillDocument() {

@@ -92,6 +92,7 @@ class _WidgetScreenState extends State<WidgetScreen> {
       final String? jsonStr = prefs.getString('custom_widget_backgrounds');
       if (jsonStr != null) {
         final List<dynamic> decoded = jsonDecode(jsonStr);
+        if (!mounted) return;
         setState(() {
           _widgets = decoded.map((item) => CustomBackgroundWidget.fromJson(item)).toList();
         });
@@ -103,7 +104,9 @@ class _WidgetScreenState extends State<WidgetScreen> {
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -170,14 +173,13 @@ class _WidgetScreenState extends State<WidgetScreen> {
         }
       }
       await _saveWidgetsList();
+      if (!mounted) return;
       setState(() {
         _isEditing = false;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hintergrund-Vorlage erfolgreich gespeichert!')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Hintergrund-Vorlage erfolgreich gespeichert!')),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -185,7 +187,9 @@ class _WidgetScreenState extends State<WidgetScreen> {
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -228,7 +232,9 @@ class _WidgetScreenState extends State<WidgetScreen> {
           );
         }
       } finally {
-        setState(() => _isLoading = false);
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
       }
     }
   }

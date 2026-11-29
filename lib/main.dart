@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/services/database_service.dart';
+import 'data/services/notification_service.dart';
 import 'features/home/screens/home_screen.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -37,6 +38,14 @@ void main() async {
 
   // Isar Datenbank initialisieren
   await DatabaseService.initialize();
+
+  // Lokale Benachrichtigungen für Erinnerungen initialisieren & synchronisieren
+  await NotificationService.initialize();
+  final existingNotes = await DatabaseService().getAllNotes();
+  await NotificationService.rescheduleAllReminders(existingNotes);
+
+  // Automatisches Backup im Hintergrund prüfen (falls fällig)
+  DatabaseService.runAutoBackupIfDue().catchError((_) => null);
 
   // Gespeichertes Theme laden
   final prefs = await SharedPreferences.getInstance();
