@@ -40,6 +40,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: EasyQuill ${{ github.ref_name }}
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
           files: |
             build/app/outputs/flutter-apk/app-release.apk
