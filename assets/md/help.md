@@ -16,12 +16,15 @@ Der visuelle Editor bietet dir alle Freiheiten:
 * **Anpassungen:** Ändere stufenlos die Schriftgröße über den Schieberegler am unteren Bildschirmrand.
 * **Personalisierung:** Wähle aus verschiedenen Schriftarten (z.B. Handschrift, Schreibmaschine) und Hintergrundfarben.
 * **Motive (Schule & Uni):** Lege Linien, Karos, Punkte, Notenlinien oder das Cornell-Layout über den Hintergrund deiner Notiz.
+* **Bilder einfügen & zuschneiden:** Füge Bilder direkt aus der Galerie ein und schneide sie bei Bedarf direkt im Editor zu.
+* **Direkt in den Papierkorb:** Über das **Papierkorb-Symbol** oben rechts in der AppBar kannst du die geöffnete Notiz nach Bestätigung direkt in den Papierkorb verschieben.
 
 ### Markdown Notiz
 Für Entwickler und Freunde des schnellen, ablenkungsfreien Schreibens:
 * **Syntax-Highlighting:** Markdown-Befehle werden beim Tippen farblich hervorgehoben.
 * **Ansichtsmodi:** Wechsle über das Auge-/Stift-Symbol oben rechts zwischen reinem Editor, reiner Vorschau oder der praktischen Split-View (Editor und Vorschau nebeneinander).
-* **Schnellzugriff:** Eine kleine Leiste über der Tastatur hilft dir, schnell Fett, Kursiv oder Überschriften einzufügen.
+* **Schnellzugriff & Tabellen:** Eine Toolbar hilft dir, schnell Fett, Kursiv, Überschriften, Listen, Code-Blöcke, Bilder (inkl. Zuschnitt) und Markdown-Tabellen über den Tabellen-Editor einzufügen.
+* **Direkt in den Papierkorb:** Auch im Markdown-Editor kannst du die geöffnete Notiz direkt über das **Papierkorb-Symbol** in der AppBar in den Papierkorb verschieben.
 
 ---
 
@@ -59,7 +62,7 @@ Wische auf dem Homescreen vom linken Rand zur Mitte oder tippe auf das Menü-Ico
 * **📅 Kalender:** Zeigt dir übersichtlich an, an welchen Tagen du welche Notizen erstellt hast. Tippe auf ein Datum mit einem Punkt, um die Notizen dieses Tages zu sehen.
 * **⏰ Erinnerungen:** Setze im Editor über das **Wecker-Symbol** ein Datum und eine Uhrzeit. EasyQuill plant automatisch eine lokale Push-Benachrichtigung (auch wenn die App geschlossen ist) und zeigt ein Wecker-Icon bei der Notiz an. Beim Archivieren oder Löschen der Notiz wird die Erinnerung automatisch storniert.
 * **📦 Archivieren:** Verstecke Notizen vom Startbildschirm, ohne sie zu löschen. Archivierte Notizen findest du im Hauptmenü unter "Archivieren" wieder.
-* **🗑️ Papierkorb:** Gelöschte Notizen landen zunächst im Papierkorb. Von dort kannst du sie entweder endgültig löschen oder wiederherstellen.
+* **🗑️ Papierkorb:** Gelöschte Notizen landen zunächst im Papierkorb. Du kannst jede Notiz direkt über das **Papierkorb-Symbol auf der Kachel** (inkl. *Rückgängig*-Option), über das **Papierkorb-Symbol in der Editor-AppBar** oder über das Kontextmenü in den Papierkorb verschieben. Im Papierkorb lassen sich Notizen wiederherstellen oder endgültig löschen.
 * **📱 Widget-Stil:** EasyQuill erlaubt es dir, Widgets für deinen Handy-Homescreen vorzubereiten. Wähle Farben und Stile (z.B. "Dunkler Header" oder "Grüner Header"), um deine Notizen später als Widget auf dem Startbildschirm zu platzieren.
 
 ---

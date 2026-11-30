@@ -23,7 +23,7 @@ Ein moderner, leistungsstarker und datenschutzfreundlicher Notizen-Editor für C
 - **Tags & Kategorien:** Flexible Verschlagwortung zur schnellen Filterung.
 - **Volltextsuche:** Schnelle Echtzeit-Suche über alle Titel, Inhalten und Tags.
 - **Kalenderansicht & Erinnerungen:** Setzen von Erinnerungsdaten mit integrierter Kalenderübersicht und **lokalen Push-Benachrichtigungen** (auch bei geschlossener App).
-- **Archiv & Papierkorb:** Ordnung halten mit Notiz-Archivierung und sicherem Papierkorb (Wiederherstellen oder endgültiges Löschen).
+- **Archiv & Papierkorb:** Ordnung halten mit Notiz-Archivierung und sicherem Papierkorb — direkt erreichbar über das **Papierkorb-Symbol auf jeder Notiz-Kachel** (inkl. *Rückgängig*-SnackBar) sowie direkt in der **AppBar des Rich-Text- und Markdown-Editors**.
 - **Raster- & Listenansicht:** Dynamisches Staggered-Grid- oder klassisches Listen-Layout.
 
 ### 📄 Export, Drucken & Sharing
