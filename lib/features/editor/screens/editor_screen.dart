@@ -333,6 +333,8 @@ class _EditorScreenState extends State<EditorScreen> {
           actions: [
             // Erinnerungs-Button
             IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Erinnerung',
               icon: Icon(
                 _reminderAt != null ? Icons.alarm_on : Icons.alarm_add,
                 color: _reminderAt != null ? Colors.amber : textColor,
@@ -341,6 +343,8 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
             // Anheften-Button (Pin)
             IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: _isPinned ? 'Loslösen' : 'Anpinnen',
               icon: Icon(_isPinned ? Icons.push_pin : Icons.push_pin_outlined),
               onPressed: () {
                 setState(() {
@@ -350,11 +354,15 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
             // Kategorie-Auswahl-Button (Etikett)
             IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Kategorien',
               icon: Icon(_tags.isEmpty ? Icons.label_outline : Icons.label),
               onPressed: _showCategoryPicker,
             ),
             // Farb- & Motiv-Auswahl-Button
             IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Hintergrund & Farbe',
               icon: const Icon(Icons.palette_outlined),
               onPressed: _showColorPicker,
             ),
@@ -364,17 +372,19 @@ class _EditorScreenState extends State<EditorScreen> {
               child: VerticalDivider(
                 color: textColor.withValues(alpha: 0.3),
                 thickness: 1,
-                width: 16,
+                width: 8,
               ),
             ),
             // Bild einfügen Button
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.add_photo_alternate_outlined),
               tooltip: 'Bild einfügen',
               onPressed: _pickAndInsertImage,
             ),
             // In den Papierkorb verschieben Button
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.delete_outline),
               tooltip: 'In den Papierkorb',
               onPressed: _moveToTrash,

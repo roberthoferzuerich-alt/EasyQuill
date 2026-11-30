@@ -204,7 +204,8 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
           ),
           actions: [
             IconButton(
-              tooltip: 'Erinnerung hinzufügen',
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Erinnerung',
               icon: Icon(
                 _reminderAt != null ? Icons.alarm_on : Icons.alarm_add,
                 color: _reminderAt != null ? Colors.amber : textColor,
@@ -212,6 +213,13 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               onPressed: _pickReminder,
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Hintergrund & Farbe',
+              icon: Icon(Icons.palette_outlined, color: textColor),
+              onPressed: _showColorPicker,
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
               tooltip: 'Ansicht wechseln (Split/Editor/Vorschau)',
               icon: Icon(
                 _currentMode == ViewMode.split
@@ -236,15 +244,17 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               child: VerticalDivider(
                 color: textColor.withValues(alpha: 0.3),
                 thickness: 1,
-                width: 16,
+                width: 8,
               ),
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.add_photo_alternate_outlined),
               tooltip: 'Bild einfügen',
               onPressed: _pickAndInsertImage,
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.delete_outline),
               tooltip: 'In den Papierkorb',
               onPressed: _moveToTrash,
@@ -850,6 +860,119 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  void _showColorPicker() {
+    final List<int> colors = [
+      0xFFFFFFFF, // Weiß
+      0xFFFFEBEE, // Softes Rosa
+      0xFFE8F5E9, // Softes Hellgrün
+      0xFFE3F2FD, // Softes Hellblau
+      0xFFFFFDE7, // Softes Pastellgelb
+      0xFFF3E5F5, // Softes Lila
+      0xFFFFF3E0, // Softes Orange
+      0xFFECEFF1, // Softes Grau
+      0xFF212121, // Dunkelgrau
+      0xFF121212, // Fast Schwarz
+      0xFF0D47A1, // Dunkelblau
+      0xFF1B5E20, // Dunkelgrün
+    ];
+
+    const patterns = <Map<String, String?>>[
+      {'label': 'Kein Muster', 'value': null},
+      {'label': 'Linien', 'value': 'lines'},
+      {'label': 'Karos', 'value': 'grid'},
+      {'label': 'Punkte', 'value': 'dots'},
+      {'label': 'Notenlinien', 'value': 'music'},
+      {'label': 'Cornell', 'value': 'cornell'},
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Hintergrundfarbe',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: colors.map((colorVal) {
+                    final selected = widget.note.backgroundColor == colorVal;
+                    final darkColor = Color(colorVal).computeLuminance() < 0.5;
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          widget.note.backgroundColor = colorVal;
+                        });
+                        setSheetState(() {});
+                        _onContentChanged();
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Color(colorVal),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: selected
+                                ? Colors.amber
+                                : Colors.grey.withValues(alpha: 0.4),
+                            width: selected ? 3 : 1,
+                          ),
+                        ),
+                        child: selected
+                            ? Icon(
+                                Icons.check,
+                                size: 20,
+                                color: darkColor ? Colors.white : Colors.black,
+                              )
+                            : null,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Hintergrund-Muster',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: patterns.map((p) {
+                    final selected = widget.note.backgroundPattern == p['value'];
+                    return ChoiceChip(
+                      label: Text(p['label']!),
+                      selected: selected,
+                      onSelected: (_) {
+                        setState(() {
+                          widget.note.backgroundPattern = p['value'];
+                        });
+                        setSheetState(() {});
+                        _onContentChanged();
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

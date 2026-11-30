@@ -1190,6 +1190,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const PopupMenuItem(
+          value: 'color',
+          child: Row(
+            children: [
+              Icon(Icons.palette_outlined, size: 20),
+              SizedBox(width: 12),
+              Text('Kachel einfärben'),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
           value: 'move',
           child: Row(
             children: [
@@ -1236,6 +1246,9 @@ class _HomeScreenState extends State<HomeScreen> {
             _isSelectionMode = true;
             _selectedNoteIds.add(note.id);
           });
+          break;
+        case 'color':
+          _showCardColorPicker([note]);
           break;
         case 'move':
           _showMoveCategoryDialog([note]);
@@ -1591,6 +1604,13 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: count == 0 ? null : _bulkTogglePin,
         ),
         IconButton(
+          icon: const Icon(Icons.palette_outlined),
+          tooltip: 'Kacheln einfärben',
+          onPressed: count == 0
+              ? null
+              : () => _showCardColorPicker(_getSelectedNotes()),
+        ),
+        IconButton(
           icon: const Icon(Icons.folder_open_outlined),
           tooltip: 'Kategorie zuweisen',
           onPressed: count == 0
@@ -1727,6 +1747,98 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showCardColorPicker(List<NoteModel> targetNotes) async {
+    if (targetNotes.isEmpty) return;
+    const colors = [
+      0xFFFFFFFF, // Weiß
+      0xFFFFEBEE, // Softes Rosa
+      0xFFE8F5E9, // Softes Hellgrün
+      0xFFE3F2FD, // Softes Hellblau
+      0xFFFFFDE7, // Softes Pastellgelb
+      0xFFF3E5F5, // Softes Lila
+      0xFFFFF3E0, // Softes Orange
+      0xFFECEFF1, // Softes Grau
+      0xFF212121, // Dunkelgrau
+      0xFF121212, // Fast Schwarz
+      0xFF0D47A1, // Dunkelblau
+      0xFF1B5E20, // Dunkelgrün
+    ];
+
+    final currentColor =
+        targetNotes.length == 1 ? targetNotes.first.backgroundColor : null;
+
+    final chosen = await showModalBottomSheet<int>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                targetNotes.length == 1
+                    ? 'Kachel einfärben'
+                    : '${targetNotes.length} Kacheln einfärben',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: colors.map((colorVal) {
+                  final selected = currentColor == colorVal;
+                  final darkColor = Color(colorVal).computeLuminance() < 0.5;
+                  return GestureDetector(
+                    onTap: () => Navigator.pop(sheetContext, colorVal),
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Color(colorVal),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected
+                              ? Colors.amber
+                              : Colors.grey.withValues(alpha: 0.4),
+                          width: selected ? 3 : 1,
+                        ),
+                      ),
+                      child: selected
+                          ? Icon(
+                              Icons.check,
+                              size: 20,
+                              color: darkColor ? Colors.white : Colors.black,
+                            )
+                          : null,
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (chosen == null) return;
+    for (final note in targetNotes) {
+      note.backgroundColor = chosen;
+      note.updatedAt = DateTime.now();
+      await _databaseService.saveNote(note);
+    }
+    if (_isSelectionMode) {
+      _exitSelectionMode();
+    }
   }
 
   Future<void> _showMoveCategoryDialog(List<NoteModel> targetNotes) async {
