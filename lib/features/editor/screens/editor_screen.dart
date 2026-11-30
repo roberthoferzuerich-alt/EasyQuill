@@ -48,6 +48,7 @@ class _EditorScreenState extends State<EditorScreen> {
   List<dynamic> _customBackgrounds = [];
   String? _backgroundPattern;
   double? _backgroundOpacity;
+  bool _movedToTrash = false;
 
   @override
   void initState() {
@@ -135,6 +136,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   // Methode zum Speichern der Notiz
   Future<void> _saveNote() async {
+    if (_movedToTrash) return;
     final title = _titleController.text.trim();
     final isEditorEmpty = _quillController.document.isEmpty();
 
@@ -174,6 +176,42 @@ class _EditorScreenState extends State<EditorScreen> {
     noteToSave.updateContentFromQuill(_quillController.document);
 
     await _databaseService.saveNote(noteToSave);
+  }
+
+  Future<void> _moveToTrash() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('In den Papierkorb?'),
+        content: const Text(
+          'Möchtest du diese Notiz in den Papierkorb verschieben?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Verschieben',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    _movedToTrash = true;
+    if (widget.note != null) {
+      widget.note!.isDeleted = true;
+      await _databaseService.saveNote(widget.note!);
+    }
+    if (mounted) {
+      Navigator.pop(context);
+    }
   }
 
   // Hilfsfunktion: Gibt den passenden Text-Style für die gewählte Schriftart zurück
@@ -295,6 +333,12 @@ class _EditorScreenState extends State<EditorScreen> {
               icon: const Icon(Icons.add_photo_alternate_outlined),
               tooltip: 'Bild einfügen',
               onPressed: _pickAndInsertImage,
+            ),
+            // In den Papierkorb verschieben Button
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'In den Papierkorb',
+              onPressed: _moveToTrash,
             ),
             // Export-Menü
             PopupMenuButton<String>(

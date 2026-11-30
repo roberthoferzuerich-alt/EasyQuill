@@ -34,6 +34,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   late TextEditingController _titleController;
   ViewMode _currentMode = ViewMode.split;
   DateTime? _reminderAt;
+  bool _movedToTrash = false;
 
   @override
   void initState() {
@@ -51,6 +52,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   }
 
   Future<void> _saveNote() async {
+    if (_movedToTrash) return;
     final title = _titleController.text.trim();
     final content = _textController.text.trim();
 
@@ -66,6 +68,42 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     widget.note.updatedAt = DateTime.now();
     widget.note.reminderAt = _reminderAt;
     await _databaseService.saveNote(widget.note);
+  }
+
+  Future<void> _moveToTrash() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('In den Papierkorb?'),
+        content: const Text(
+          'Möchtest du diese Notiz in den Papierkorb verschieben?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Verschieben',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    _movedToTrash = true;
+    if (widget.note.id != NoteModel.autoIncrementId && widget.note.id > 0) {
+      widget.note.isDeleted = true;
+      await _databaseService.saveNote(widget.note);
+    }
+    if (mounted) {
+      Navigator.pop(context);
+    }
   }
 
   Future<void> _pickAndInsertImage() async {
@@ -168,6 +206,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               icon: const Icon(Icons.add_photo_alternate_outlined),
               tooltip: 'Bild einfügen',
               onPressed: _pickAndInsertImage,
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'In den Papierkorb',
+              onPressed: _moveToTrash,
             ),
             PopupMenuButton<String>(
               icon: Icon(Icons.more_vert, color: textColor),

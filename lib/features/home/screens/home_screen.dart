@@ -871,8 +871,25 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 8),
                         ],
                       ),
-                    if (note.isPinned)
+                    if (note.isPinned) ...[
                       Icon(Icons.push_pin, size: 16, color: subtitleColor),
+                      const SizedBox(width: 4),
+                    ],
+                    IconButton(
+                      icon: Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: subtitleColor,
+                      ),
+                      tooltip: 'In den Papierkorb',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _confirmMoveToTrash(note),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -891,6 +908,52 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmMoveToTrash(NoteModel note) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('In den Papierkorb?'),
+        content: const Text(
+          'Möchtest du diese Notiz in den Papierkorb verschieben?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Verschieben',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    note.isDeleted = true;
+    await _databaseService.saveNote(note);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Notiz in den Papierkorb verschoben'),
+          action: SnackBarAction(
+            label: 'Rückgängig',
+            onPressed: () {
+              note.isDeleted = false;
+              _databaseService.saveNote(note);
+            },
+          ),
+        ),
+      );
   }
 
   // Öffnet das Kontextmenü genau an der Position des Fingerabdrucks
@@ -1027,32 +1090,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _databaseService.saveNote(note);
           break;
         case 'delete':
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('In den Papierkorb?'),
-              content: const Text(
-                'Möchtest du diese Notiz in den Papierkorb verschieben?',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Abbrechen'),
-                ),
-                TextButton(
-                  onPressed: () {
-                    note.isDeleted = true;
-                    _databaseService.saveNote(note);
-                    Navigator.pop(context); // Dialog schließen
-                  },
-                  child: const Text(
-                    'Verschieben',
-                    style: TextStyle(color: Colors.red),
-                  ),
-                ),
-              ],
-            ),
-          );
+          _confirmMoveToTrash(note);
           break;
         case 'share':
           final content = note.toQuillDocument().toPlainText().trim();
