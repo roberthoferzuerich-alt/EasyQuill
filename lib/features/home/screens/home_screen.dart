@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/pin_lock_service.dart';
 import '../../editor/screens/editor_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -45,6 +46,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Speichert synchron gelöschte IDs, um den Dismissible-Error abzufangen, bis der Datenbank-Stream nachlädt
   final Set<int> _localDeletedNoteIds = {};
+  bool _isSelectionMode = false;
+  final Set<int> _selectedNoteIds = {};
+  List<NoteModel> _latestVisibleNotes = [];
   int _selectedCategoryIndex = 0;
   List<String> _categories = ['Alle', 'Privatleben', 'Einkaufen'];
   NoteSortMode _sortMode = NoteSortMode.updatedAtDesc;
@@ -343,100 +347,128 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      appBar: AppBar(
-        title: const Text(
-          'EasyQuill',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.calendar_month),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const CalendarScreen()),
-              ).then((_) => _loadCategories()); // Aktualisieren nach Rückkehr
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () async {
-              final allNotes = await _databaseService.getAllNotes();
-              if (context.mounted) {
-                showSearch(
-                  context: context,
-                  delegate: NoteSearchDelegate(
-                    allNotes
-                        .where((n) => !n.isDeleted && !n.isArchived)
-                        .toList(),
-                  ),
-                );
-              }
-            },
-          ),
-          PopupMenuButton<dynamic>(
-            icon: const Icon(Icons.more_vert),
-            onSelected: (value) {
-              if (value is bool) {
-                setState(() {
-                  _isGridView = value;
-                });
-                _saveViewPreference(value);
-              } else if (value == 'show_sort_dialog') {
-                _showSortDialog();
-              } else if (value == 'import_files') {
-                _importFiles();
-              }
-            },
-            itemBuilder: (context) => <PopupMenuEntry<dynamic>>[
-              if (_isGridView)
-                const PopupMenuItem<dynamic>(
-                  value: false,
-                  child: Row(
-                    children: [
-                      Icon(Icons.view_agenda_outlined),
-                      SizedBox(width: 12),
-                      Text('Listenansicht'),
-                    ],
-                  ),
-                )
-              else
-                const PopupMenuItem<dynamic>(
-                  value: true,
-                  child: Row(
-                    children: [
-                      Icon(Icons.grid_view_outlined),
-                      SizedBox(width: 12),
-                      Text('Rasteransicht'),
-                    ],
-                  ),
+      appBar: _isSelectionMode
+          ? _buildSelectionAppBar()
+          : AppBar(
+              title: const Text(
+                'EasyQuill',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              elevation: 0,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.checklist_rtl),
+                  tooltip: 'Mehrfachauswahl',
+                  onPressed: () {
+                    setState(() {
+                      _isSelectionMode = true;
+                      _selectedNoteIds.clear();
+                    });
+                  },
                 ),
-              const PopupMenuDivider(),
-              const PopupMenuItem<dynamic>(
-                value: 'show_sort_dialog',
-                child: Row(
-                  children: [
-                    Icon(Icons.sort),
-                    SizedBox(width: 12),
-                    Text('Sortieren...'),
+                IconButton(
+                  icon: const Icon(Icons.calendar_month),
+                  tooltip: 'Kalender',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const CalendarScreen(),
+                      ),
+                    ).then((_) => _loadCategories());
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.search),
+                  tooltip: 'Suchen',
+                  onPressed: () async {
+                    final allNotes = await _databaseService.getAllNotes();
+                    if (context.mounted) {
+                      showSearch(
+                        context: context,
+                        delegate: NoteSearchDelegate(
+                          allNotes
+                              .where((n) => !n.isDeleted && !n.isArchived)
+                              .toList(),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                PopupMenuButton<dynamic>(
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (value) {
+                    if (value is bool) {
+                      setState(() {
+                        _isGridView = value;
+                      });
+                      _saveViewPreference(value);
+                    } else if (value == 'show_sort_dialog') {
+                      _showSortDialog();
+                    } else if (value == 'import_files') {
+                      _importFiles();
+                    } else if (value == 'import_clipboard_md') {
+                      _importMarkdownFromClipboard();
+                    }
+                  },
+                  itemBuilder: (context) => <PopupMenuEntry<dynamic>>[
+                    if (_isGridView)
+                      const PopupMenuItem<dynamic>(
+                        value: false,
+                        child: Row(
+                          children: [
+                            Icon(Icons.view_agenda_outlined),
+                            SizedBox(width: 12),
+                            Text('Listenansicht'),
+                          ],
+                        ),
+                      )
+                    else
+                      const PopupMenuItem<dynamic>(
+                        value: true,
+                        child: Row(
+                          children: [
+                            Icon(Icons.grid_view_outlined),
+                            SizedBox(width: 12),
+                            Text('Rasteransicht'),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<dynamic>(
+                      value: 'show_sort_dialog',
+                      child: Row(
+                        children: [
+                          Icon(Icons.sort),
+                          SizedBox(width: 12),
+                          Text('Sortieren...'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem<dynamic>(
+                      value: 'import_files',
+                      child: Row(
+                        children: [
+                          Icon(Icons.file_upload_outlined),
+                          SizedBox(width: 12),
+                          Text('Dateien importieren (.txt/.md)'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem<dynamic>(
+                      value: 'import_clipboard_md',
+                      child: Row(
+                        children: [
+                          Icon(Icons.content_paste_go),
+                          SizedBox(width: 12),
+                          Text('Markdown aus Zwischenablage'),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              const PopupMenuItem<dynamic>(
-                value: 'import_files',
-                child: Row(
-                  children: [
-                    Icon(Icons.file_upload_outlined),
-                    SizedBox(width: 12),
-                    Text('Dateien importieren'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+              ],
+            ),
       // Kategorien-Leiste und StreamBuilder
       body: Column(
         children: [
@@ -495,6 +527,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
                   }
                 });
+
+                _latestVisibleNotes = notes;
 
                 if (notes.isEmpty) {
                   return Center(
@@ -679,6 +713,102 @@ class _HomeScreenState extends State<HomeScreen> {
                   _openMarkdownEditor();
                 },
               ),
+              ListTile(
+                leading: const Icon(
+                  Icons.content_paste_go,
+                  color: Colors.teal,
+                  size: 28,
+                ),
+                title: const Text('Markdown aus Zwischenablage'),
+                subtitle: const Text(
+                  'Kopierten Chat oder Markdown-Text direkt als Notiz öffnen',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _importMarkdownFromClipboard();
+                },
+              ),
+              const Divider(height: 16),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Aus Vorlage erstellen',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 8.0,
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.checklist, size: 18),
+                      label: const Text('Checkliste'),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _openTemplateNote(
+                          title: 'Checkliste',
+                          markdown:
+                              '# Checkliste\n\n- [ ] Aufgabe 1\n- [ ] Aufgabe 2\n- [ ] Aufgabe 3\n',
+                        );
+                      },
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.groups_outlined, size: 18),
+                      label: const Text('Meeting'),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        final now = DateTime.now();
+                        final dateStr =
+                            '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year}';
+                        _openTemplateNote(
+                          title: 'Meeting $dateStr',
+                          markdown:
+                              '# Meeting-Protokoll ($dateStr)\n\n**Teilnehmer:** \n\n## Agenda\n- \n\n## Beschlüsse & To-Dos\n- [ ] \n',
+                        );
+                      },
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.book_outlined, size: 18),
+                      label: const Text('Tagebuch'),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        final now = DateTime.now();
+                        final dateStr =
+                            '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year}';
+                        _openTemplateNote(
+                          title: 'Tagebuch $dateStr',
+                          markdown:
+                              '# $dateStr\n\n## Highlights heute\n- \n\n## Gedanken\n\n\n## Morgen wichtig\n- \n',
+                        );
+                      },
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.rocket_launch_outlined, size: 18),
+                      label: const Text('Projekt-Notiz'),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _openTemplateNote(
+                          title: 'Projekt-Notiz',
+                          markdown:
+                              '# Projektname\n\n## Ziel\n\n\n## Meilensteine\n| Schritt | Status |\n| --- | --- |\n| Planung | Offen |\n| Umsetzung | Offen |\n\n## Notizen\n- \n',
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 10),
             ],
           ),
@@ -777,32 +907,37 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final baseStyle = getFontStyle();
+    final isSelected = _selectedNoteIds.contains(note.id);
 
     return GestureDetector(
-      onTap: () {
-        if (note.isMarkdown) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => MarkdownEditorScreen(note: note),
-            ),
-          ).then((_) => _loadCategories());
-        } else {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => EditorScreen(note: note)),
-          ).then((_) => _loadCategories());
+      onTap: () async {
+        if (_isSelectionMode) {
+          _toggleNoteSelection(note.id);
+          return;
         }
+        await _openNoteWithLockCheck(note);
       },
       onLongPressStart: (details) {
+        if (_isSelectionMode) {
+          _toggleNoteSelection(note.id);
+          return;
+        }
         _showContextMenu(context, details.globalPosition, note);
       },
       child: Card(
         color: Color(note.backgroundColor),
-        elevation: 2,
+        elevation: isSelected ? 5 : 2,
         clipBehavior: Clip
             .antiAlias, // Wichtig, damit die Linien nicht über die runden Ecken malen
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: isSelected
+              ? BorderSide(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 2.5,
+                )
+              : BorderSide.none,
+        ),
         child: CustomPaint(
           painter: BackgroundPatternPainter(
             isLines:
@@ -871,33 +1006,52 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 8),
                         ],
                       ),
+                    if (note.isLocked) ...[
+                      Icon(Icons.lock, size: 15, color: subtitleColor),
+                      const SizedBox(width: 4),
+                    ],
                     if (note.isPinned) ...[
                       Icon(Icons.push_pin, size: 16, color: subtitleColor),
                       const SizedBox(width: 4),
                     ],
-                    IconButton(
-                      icon: Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: subtitleColor,
+                    if (_isSelectionMode)
+                      Icon(
+                        isSelected
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        size: 20,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : subtitleColor,
+                      )
+                    else
+                      IconButton(
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: subtitleColor,
+                        ),
+                        tooltip: 'In den Papierkorb',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _confirmMoveToTrash(note),
                       ),
-                      tooltip: 'In den Papierkorb',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _confirmMoveToTrash(note),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  note.toQuillDocument().toPlainText(),
+                  note.isLocked
+                      ? '🔒 Gesperrte Notiz (PIN erforderlich)'
+                      : note.toQuillDocument().toPlainText(),
                   style: baseStyle.copyWith(
                     fontSize: 14 * fontSizeMultiplier,
-                    color: textColor,
+                    color: note.isLocked ? subtitleColor : textColor,
+                    fontStyle:
+                        note.isLocked ? FontStyle.italic : FontStyle.normal,
                   ),
                   maxLines: 5,
                   overflow: TextOverflow.ellipsis,
@@ -982,13 +1136,26 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'lock',
           child: Row(
             children: [
-              Icon(Icons.lock_outline, size: 20),
+              Icon(
+                note.isLocked ? Icons.lock_open_outlined : Icons.lock_outline,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
+              Text(note.isLocked ? 'Sperre entfernen' : 'Sperre hinzufügen'),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'select',
+          child: Row(
+            children: [
+              Icon(Icons.checklist_rtl, size: 20),
               SizedBox(width: 12),
-              Text('Sperre hinzufügen'),
+              Text('Mehrfachauswahl'),
             ],
           ),
         ),
@@ -1060,6 +1227,18 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'pin':
           note.isPinned = !note.isPinned;
           _databaseService.saveNote(note);
+          break;
+        case 'lock':
+          _toggleNoteLock(note);
+          break;
+        case 'select':
+          setState(() {
+            _isSelectionMode = true;
+            _selectedNoteIds.add(note.id);
+          });
+          break;
+        case 'move':
+          _showMoveCategoryDialog([note]);
           break;
         case 'duplicate':
           final duplicateNote = NoteModel(
@@ -1302,28 +1481,40 @@ class _HomeScreenState extends State<HomeScreen> {
           title: const Text('Sortieren nach'),
           contentPadding: const EdgeInsets.only(top: 12, bottom: 12),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildSortRadioItem(
-                  'Bearbeitungszeit (Neueste zuerst)',
-                  NoteSortMode.updatedAtDesc,
-                ),
-                _buildSortRadioItem(
-                  'Bearbeitungszeit (Älteste zuerst)',
-                  NoteSortMode.updatedAtAsc,
-                ),
-                _buildSortRadioItem(
-                  'Erstellungszeit (Neueste zuerst)',
-                  NoteSortMode.createdAtDesc,
-                ),
-                _buildSortRadioItem(
-                  'Erstellungszeit (Älteste zuerst)',
-                  NoteSortMode.createdAtAsc,
-                ),
-                _buildSortRadioItem('Name A-Z', NoteSortMode.titleAsc),
-                _buildSortRadioItem('Name Z-A', NoteSortMode.titleDesc),
-              ],
+            child: RadioGroup<NoteSortMode>(
+              groupValue: _sortMode,
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _sortMode = value;
+                  });
+                  _saveSortPreference(value);
+                  Navigator.pop(context);
+                }
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildSortRadioItem(
+                    'Bearbeitungszeit (Neueste zuerst)',
+                    NoteSortMode.updatedAtDesc,
+                  ),
+                  _buildSortRadioItem(
+                    'Bearbeitungszeit (Älteste zuerst)',
+                    NoteSortMode.updatedAtAsc,
+                  ),
+                  _buildSortRadioItem(
+                    'Erstellungszeit (Neueste zuerst)',
+                    NoteSortMode.createdAtDesc,
+                  ),
+                  _buildSortRadioItem(
+                    'Erstellungszeit (Älteste zuerst)',
+                    NoteSortMode.createdAtAsc,
+                  ),
+                  _buildSortRadioItem('Name A-Z', NoteSortMode.titleAsc),
+                  _buildSortRadioItem('Name Z-A', NoteSortMode.titleDesc),
+                ],
+              ),
             ),
           ),
         );
@@ -1335,17 +1526,349 @@ class _HomeScreenState extends State<HomeScreen> {
     return RadioListTile<NoteSortMode>(
       title: Text(title, style: const TextStyle(fontSize: 14)),
       value: mode,
-      groupValue: _sortMode,
       activeColor: Colors.amber,
-      onChanged: (value) {
-        if (value != null) {
-          setState(() {
-            _sortMode = value;
-          });
-          _saveSortPreference(value);
-          Navigator.pop(context); // Dialog direkt schließen nach der Auswahl
-        }
-      },
     );
+  }
+
+  void _toggleNoteSelection(int noteId) {
+    setState(() {
+      if (_selectedNoteIds.contains(noteId)) {
+        _selectedNoteIds.remove(noteId);
+        if (_selectedNoteIds.isEmpty) {
+          _isSelectionMode = false;
+        }
+      } else {
+        _selectedNoteIds.add(noteId);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedNoteIds.clear();
+    });
+  }
+
+  List<NoteModel> _getSelectedNotes() {
+    return _latestVisibleNotes
+        .where((n) => _selectedNoteIds.contains(n.id))
+        .toList();
+  }
+
+  AppBar _buildSelectionAppBar() {
+    final count = _selectedNoteIds.length;
+    final allSelected =
+        _latestVisibleNotes.isNotEmpty &&
+        _selectedNoteIds.length == _latestVisibleNotes.length;
+
+    return AppBar(
+      leading: IconButton(
+        icon: const Icon(Icons.close),
+        tooltip: 'Auswahl beenden',
+        onPressed: _exitSelectionMode,
+      ),
+      title: Text('$count ausgewählt'),
+      actions: [
+        IconButton(
+          icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
+          tooltip: allSelected ? 'Auswahl aufheben' : 'Alle auswählen',
+          onPressed: () {
+            setState(() {
+              if (allSelected) {
+                _selectedNoteIds.clear();
+              } else {
+                _selectedNoteIds
+                  ..clear()
+                  ..addAll(_latestVisibleNotes.map((n) => n.id));
+              }
+            });
+          },
+        ),
+        IconButton(
+          icon: const Icon(Icons.push_pin_outlined),
+          tooltip: 'Anpinnen / Loslösen',
+          onPressed: count == 0 ? null : _bulkTogglePin,
+        ),
+        IconButton(
+          icon: const Icon(Icons.folder_open_outlined),
+          tooltip: 'Kategorie zuweisen',
+          onPressed: count == 0
+              ? null
+              : () => _showMoveCategoryDialog(_getSelectedNotes()),
+        ),
+        IconButton(
+          icon: const Icon(Icons.archive_outlined),
+          tooltip: 'Archivieren',
+          onPressed: count == 0 ? null : _bulkArchive,
+        ),
+        IconButton(
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'In den Papierkorb',
+          onPressed: count == 0 ? null : _bulkMoveToTrash,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _bulkTogglePin() async {
+    final selected = _getSelectedNotes();
+    if (selected.isEmpty) return;
+    final shouldPin = selected.any((n) => !n.isPinned);
+    for (final note in selected) {
+      note.isPinned = shouldPin;
+      await _databaseService.saveNote(note);
+    }
+    _exitSelectionMode();
+  }
+
+  Future<void> _bulkArchive() async {
+    final selected = _getSelectedNotes();
+    if (selected.isEmpty) return;
+    for (final note in selected) {
+      note.isArchived = true;
+      await _databaseService.saveNote(note);
+    }
+    _exitSelectionMode();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${selected.length} Notiz(en) archiviert.')),
+    );
+  }
+
+  Future<void> _bulkMoveToTrash() async {
+    final selected = _getSelectedNotes();
+    if (selected.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('In den Papierkorb?'),
+        content: Text(
+          'Möchtest du ${selected.length} ausgewählte Notiz(en) in den Papierkorb verschieben?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Verschieben',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    for (final note in selected) {
+      note.isDeleted = true;
+      await _databaseService.saveNote(note);
+    }
+    _exitSelectionMode();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '${selected.length} Notiz(en) in den Papierkorb verschoben',
+          ),
+          action: SnackBarAction(
+            label: 'Rückgängig',
+            onPressed: () async {
+              for (final note in selected) {
+                note.isDeleted = false;
+                await _databaseService.saveNote(note);
+              }
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openNoteWithLockCheck(NoteModel note) async {
+    if (note.isLocked) {
+      final verified = await PinLockService.promptAndVerifyPin(context);
+      if (!verified || !mounted) return;
+    }
+    if (!mounted) return;
+    if (note.isMarkdown) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MarkdownEditorScreen(note: note),
+        ),
+      ).then((_) => _loadCategories());
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => EditorScreen(note: note)),
+      ).then((_) => _loadCategories());
+    }
+  }
+
+  Future<void> _toggleNoteLock(NoteModel note) async {
+    final verified = await PinLockService.promptAndVerifyPin(
+      context,
+      title: note.isLocked ? 'Sperre entfernen' : 'Notiz sperren',
+    );
+    if (!verified || !mounted) return;
+    note.isLocked = !note.isLocked;
+    await _databaseService.saveNote(note);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          note.isLocked
+              ? 'Notiz wurde mit PIN gesperrt.'
+              : 'Notiz-Sperre wurde entfernt.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showMoveCategoryDialog(List<NoteModel> targetNotes) async {
+    if (targetNotes.isEmpty) return;
+    final availableCategories = _categories.where((c) => c != 'Alle').toList();
+    final selectedTags = targetNotes.length == 1
+        ? Set<String>.from(targetNotes.first.tags)
+        : <String>{};
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            targetNotes.length == 1
+                ? 'Kategorien zuweisen'
+                : 'Kategorien (${targetNotes.length} Notizen)',
+          ),
+          content: availableCategories.isEmpty
+              ? const Text('Keine Kategorien vorhanden.')
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: availableCategories.map((cat) {
+                      final checked = selectedTags.contains(cat);
+                      return CheckboxListTile(
+                        title: Text(cat),
+                        value: checked,
+                        onChanged: (val) {
+                          setDialogState(() {
+                            if (val == true) {
+                              selectedTags.add(cat);
+                            } else {
+                              selectedTags.remove(cat);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Abbrechen'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Speichern'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved != true) return;
+    for (final note in targetNotes) {
+      if (targetNotes.length == 1) {
+        note.tags = selectedTags.toList();
+      } else {
+        final merged = {...note.tags, ...selectedTags};
+        note.tags = merged.toList();
+      }
+      await _databaseService.saveNote(note);
+    }
+    if (_isSelectionMode) {
+      _exitSelectionMode();
+    }
+  }
+
+  void _openTemplateNote({required String title, required String markdown}) {
+    final newNote = NoteModel(
+      title: title,
+      contentJson: '',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      isMarkdown: true,
+      markdownText: markdown,
+      tags: _selectedCategoryIndex != 0
+          ? [_categories[_selectedCategoryIndex]]
+          : [],
+    );
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MarkdownEditorScreen(note: newNote),
+      ),
+    ).then((_) => _loadCategories());
+  }
+
+  Future<void> _importMarkdownFromClipboard() async {
+    try {
+      final clipData = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = clipData?.text?.trim() ?? '';
+      if (text.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Die Zwischenablage enthält keinen Text.'),
+          ),
+        );
+        return;
+      }
+
+      // Erste Markdown-Überschrift oder erste Zeile als Titel nutzen
+      final firstLine = text
+          .split('\n')
+          .map((l) => l.trim())
+          .firstWhere((l) => l.isNotEmpty, orElse: () => 'Importierter Chat');
+      final cleanTitle = firstLine
+          .replaceFirst(RegExp(r'^#+\s*'), '')
+          .replaceAll(RegExp(r'[*_`]+'), '')
+          .trim();
+      final title = cleanTitle.length > 50
+          ? '${cleanTitle.substring(0, 47)}...'
+          : (cleanTitle.isEmpty ? 'Importierter Chat' : cleanTitle);
+
+      final newNote = NoteModel(
+        title: title,
+        contentJson: '',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        isMarkdown: true,
+        markdownText: text,
+        tags: _selectedCategoryIndex != 0
+            ? [_categories[_selectedCategoryIndex]]
+            : [],
+      );
+      await _databaseService.saveNote(newNote);
+
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MarkdownEditorScreen(note: newNote),
+        ),
+      ).then((_) => _loadCategories());
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler beim Einfügen aus Zwischenablage: $e')),
+      );
+    }
   }
 }

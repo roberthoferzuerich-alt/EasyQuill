@@ -18,6 +18,7 @@ class NoteModel {
   bool isPinned;
   bool isDeleted;
   bool isArchived;
+  bool isLocked;
   String fontFamily;
   double fontSizeMultiplier;
   bool isMarkdown;
@@ -36,6 +37,7 @@ class NoteModel {
     this.isPinned = false,
     this.isDeleted = false,
     this.isArchived = false,
+    this.isLocked = false,
     this.fontFamily = 'Standard',
     this.fontSizeMultiplier = 1.0,
     this.isMarkdown = false,
@@ -57,6 +59,7 @@ class NoteModel {
       'isPinned': isPinned,
       'isDeleted': isDeleted,
       'isArchived': isArchived,
+      'isLocked': isLocked,
       'fontFamily': fontFamily,
       'fontSizeMultiplier': fontSizeMultiplier,
       'isMarkdown': isMarkdown,
@@ -84,6 +87,7 @@ class NoteModel {
       isPinned: json['isPinned'] ?? false,
       isDeleted: json['isDeleted'] ?? false,
       isArchived: json['isArchived'] ?? false,
+      isLocked: json['isLocked'] ?? false,
       fontFamily: json['fontFamily'] ?? 'Standard',
       fontSizeMultiplier:
           (json['fontSizeMultiplier'] as num?)?.toDouble() ?? 1.0,

@@ -14,15 +14,14 @@ Ein moderner, leistungsstarker und datenschutzfreundlicher Notizen-Editor für C
 
 ### 📝 Editor & Gestaltung
 - **Rich-Text-Editor (Flutter Quill):** Formatierungen wie Fett, Kursiv, Unterstrichen, Aufzählungen, Nummerierungen, Überschriften, Textfarben und mehr.
-- **Markdown-Unterstützung:** Nahtloser Notizmodus für Syntax-Highlighter, Vorschau und native Markdown-Dateien.
-- **Bilder-Integration:** Bilder direkt in Notizen einfügen mit automatischer lokaler Bild-Speicherung.
+- **Markdown-Unterstützung:** Nahtloser Notizmodus mit Syntax-Highlighting, GitHub-Style-Vorschau (Code-Blöcke, Tabellen, Zitate), Tabellen-Editor, Vorlagen und 1-Klick-Import aus der Zwischenablage.
+- **Auto-Save & Wortzähler:** Automatisches Zwischenspeichern nach 2 Sekunden sowie Live-Anzeige von Wörtern und Zeichen in beiden Editoren.
+- **Bilder-Integration:** Bilder direkt in Notizen einfügen (inkl. Zuschneiden) mit automatischer lokaler Bild-Speicherung.
 - **Individuelle Notiz-Gestaltung:** Einstellbare Hintergrundfarben, benutzerdefinierte Hintergründe & Muster, Transparenzen, Schriftarten und Schriftgrößen pro Notiz.
 
 ### 🗂️ Organisation & Produktivität
-- **Anheften (Pinning):** Wichtige Notizen direkt ganz oben im Feed fixieren.
-- **Tags & Kategorien:** Flexible Verschlagwortung zur schnellen Filterung.
-- **Volltextsuche:** Schnelle Echtzeit-Suche über alle Titel, Inhalten und Tags.
-- **Kalenderansicht & Erinnerungen:** Setzen von Erinnerungsdaten mit integrierter Kalenderübersicht und **lokalen Push-Benachrichtigungen** (auch bei geschlossener App).
+- **Anheften, PIN-Sperre & Mehrfachauswahl:** Wichtige Notizen anpinnen, private Notizen per PIN sperren (Vorschau ausgeblendet) und per Mehrfachauswahl mehrere Kacheln gleichzeitig archivieren, kategorisieren, anpinnen oder löschen.
+- **Kalenderansicht & Erinnerungen:** Setzen und Entfernen von Erinnerungsdaten mit Kalenderübersicht, **lokalen Push-Benachrichtigungen** und **Deep-Link** direkt in die jeweilige Notiz.
 - **Archiv & Papierkorb:** Ordnung halten mit Notiz-Archivierung und sicherem Papierkorb — direkt erreichbar über das **Papierkorb-Symbol auf jeder Notiz-Kachel** (inkl. *Rückgängig*-SnackBar) sowie direkt in der **AppBar des Rich-Text- und Markdown-Editors**.
 - **Raster- & Listenansicht:** Dynamisches Staggered-Grid- oder klassisches Listen-Layout.
 

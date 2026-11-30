@@ -62,26 +62,27 @@ const NoteModelSchema = CollectionSchema(
       name: r'isDeleted',
       type: IsarType.bool,
     ),
+    r'isLocked': PropertySchema(id: 9, name: r'isLocked', type: IsarType.bool),
     r'isMarkdown': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'isMarkdown',
       type: IsarType.bool,
     ),
-    r'isPinned': PropertySchema(id: 10, name: r'isPinned', type: IsarType.bool),
+    r'isPinned': PropertySchema(id: 11, name: r'isPinned', type: IsarType.bool),
     r'markdownText': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'markdownText',
       type: IsarType.string,
     ),
     r'reminderAt': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'reminderAt',
       type: IsarType.dateTime,
     ),
-    r'tags': PropertySchema(id: 13, name: r'tags', type: IsarType.stringList),
-    r'title': PropertySchema(id: 14, name: r'title', type: IsarType.string),
+    r'tags': PropertySchema(id: 14, name: r'tags', type: IsarType.stringList),
+    r'title': PropertySchema(id: 15, name: r'title', type: IsarType.string),
     r'updatedAt': PropertySchema(
-      id: 15,
+      id: 16,
       name: r'updatedAt',
       type: IsarType.dateTime,
     ),
@@ -143,13 +144,14 @@ void _noteModelSerialize(
   writer.writeDouble(offsets[6], object.fontSizeMultiplier);
   writer.writeBool(offsets[7], object.isArchived);
   writer.writeBool(offsets[8], object.isDeleted);
-  writer.writeBool(offsets[9], object.isMarkdown);
-  writer.writeBool(offsets[10], object.isPinned);
-  writer.writeString(offsets[11], object.markdownText);
-  writer.writeDateTime(offsets[12], object.reminderAt);
-  writer.writeStringList(offsets[13], object.tags);
-  writer.writeString(offsets[14], object.title);
-  writer.writeDateTime(offsets[15], object.updatedAt);
+  writer.writeBool(offsets[9], object.isLocked);
+  writer.writeBool(offsets[10], object.isMarkdown);
+  writer.writeBool(offsets[11], object.isPinned);
+  writer.writeString(offsets[12], object.markdownText);
+  writer.writeDateTime(offsets[13], object.reminderAt);
+  writer.writeStringList(offsets[14], object.tags);
+  writer.writeString(offsets[15], object.title);
+  writer.writeDateTime(offsets[16], object.updatedAt);
 }
 
 NoteModel _noteModelDeserialize(
@@ -168,13 +170,14 @@ NoteModel _noteModelDeserialize(
     fontSizeMultiplier: reader.readDoubleOrNull(offsets[6]) ?? 1.0,
     isArchived: reader.readBoolOrNull(offsets[7]) ?? false,
     isDeleted: reader.readBoolOrNull(offsets[8]) ?? false,
-    isMarkdown: reader.readBoolOrNull(offsets[9]) ?? false,
-    isPinned: reader.readBoolOrNull(offsets[10]) ?? false,
-    markdownText: reader.readStringOrNull(offsets[11]) ?? '',
-    reminderAt: reader.readDateTimeOrNull(offsets[12]),
-    tags: reader.readStringList(offsets[13]) ?? const [],
-    title: reader.readString(offsets[14]),
-    updatedAt: reader.readDateTime(offsets[15]),
+    isLocked: reader.readBoolOrNull(offsets[9]) ?? false,
+    isMarkdown: reader.readBoolOrNull(offsets[10]) ?? false,
+    isPinned: reader.readBoolOrNull(offsets[11]) ?? false,
+    markdownText: reader.readStringOrNull(offsets[12]) ?? '',
+    reminderAt: reader.readDateTimeOrNull(offsets[13]),
+    tags: reader.readStringList(offsets[14]) ?? const [],
+    title: reader.readString(offsets[15]),
+    updatedAt: reader.readDateTime(offsets[16]),
   );
   object.id = id;
   return object;
@@ -210,14 +213,16 @@ P _noteModelDeserializeProp<P>(
     case 10:
       return (reader.readBoolOrNull(offset) ?? false) as P;
     case 11:
-      return (reader.readStringOrNull(offset) ?? '') as P;
+      return (reader.readBoolOrNull(offset) ?? false) as P;
     case 12:
-      return (reader.readDateTimeOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset) ?? '') as P;
     case 13:
-      return (reader.readStringList(offset) ?? const []) as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 14:
-      return (reader.readString(offset)) as P;
+      return (reader.readStringList(offset) ?? const []) as P;
     case 15:
+      return (reader.readString(offset)) as P;
+    case 16:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1130,6 +1135,16 @@ extension NoteModelQueryFilter
     });
   }
 
+  QueryBuilder<NoteModel, NoteModel, QAfterFilterCondition> isLockedEqualTo(
+    bool value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'isLocked', value: value),
+      );
+    });
+  }
+
   QueryBuilder<NoteModel, NoteModel, QAfterFilterCondition> isMarkdownEqualTo(
     bool value,
   ) {
@@ -1890,6 +1905,18 @@ extension NoteModelQuerySortBy on QueryBuilder<NoteModel, NoteModel, QSortBy> {
     });
   }
 
+  QueryBuilder<NoteModel, NoteModel, QAfterSortBy> sortByIsLocked() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isLocked', Sort.asc);
+    });
+  }
+
+  QueryBuilder<NoteModel, NoteModel, QAfterSortBy> sortByIsLockedDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isLocked', Sort.desc);
+    });
+  }
+
   QueryBuilder<NoteModel, NoteModel, QAfterSortBy> sortByIsMarkdown() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isMarkdown', Sort.asc);
@@ -2088,6 +2115,18 @@ extension NoteModelQuerySortThenBy
     });
   }
 
+  QueryBuilder<NoteModel, NoteModel, QAfterSortBy> thenByIsLocked() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isLocked', Sort.asc);
+    });
+  }
+
+  QueryBuilder<NoteModel, NoteModel, QAfterSortBy> thenByIsLockedDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isLocked', Sort.desc);
+    });
+  }
+
   QueryBuilder<NoteModel, NoteModel, QAfterSortBy> thenByIsMarkdown() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isMarkdown', Sort.asc);
@@ -2226,6 +2265,12 @@ extension NoteModelQueryWhereDistinct
     });
   }
 
+  QueryBuilder<NoteModel, NoteModel, QDistinct> distinctByIsLocked() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'isLocked');
+    });
+  }
+
   QueryBuilder<NoteModel, NoteModel, QDistinct> distinctByIsMarkdown() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'isMarkdown');
@@ -2335,6 +2380,12 @@ extension NoteModelQueryProperty
   QueryBuilder<NoteModel, bool, QQueryOperations> isDeletedProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'isDeleted');
+    });
+  }
+
+  QueryBuilder<NoteModel, bool, QQueryOperations> isLockedProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'isLocked');
     });
   }
 

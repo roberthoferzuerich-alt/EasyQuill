@@ -22,6 +22,7 @@ void main() {
         isPinned: true,
         isDeleted: false,
         isArchived: true,
+        isLocked: true,
         fontFamily: 'Roboto',
         fontSizeMultiplier: 1.25,
         isMarkdown: false,
@@ -43,6 +44,7 @@ void main() {
       expect(restored.isPinned, isTrue);
       expect(restored.isDeleted, isFalse);
       expect(restored.isArchived, isTrue);
+      expect(restored.isLocked, isTrue);
       expect(restored.fontFamily, 'Roboto');
       expect(restored.fontSizeMultiplier, 1.25);
       expect(restored.isMarkdown, isFalse);

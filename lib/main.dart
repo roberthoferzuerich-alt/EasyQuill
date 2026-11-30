@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/services/database_service.dart';
 import 'data/services/notification_service.dart';
+import 'data/services/pin_lock_service.dart';
+import 'features/editor/screens/editor_screen.dart';
+import 'features/editor/screens/markdown_editor_screen.dart';
 import 'features/home/screens/home_screen.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
+
+// Globaler NavigatorKey für Deep-Links aus Push-Benachrichtigungen
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 // Globaler Notifier für den Live-Wechsel zwischen Hell- und Dunkelmodus
 final ValueNotifier<bool> themeNotifier = ValueNotifier(false);
@@ -31,6 +37,31 @@ Color getColorFromName(String name) {
   }
 }
 
+Future<void> openNoteById(int noteId) async {
+  final navState = appNavigatorKey.currentState;
+  final navContext = appNavigatorKey.currentContext;
+  if (navState == null || navContext == null) return;
+
+  final notes = await DatabaseService().getAllNotes();
+  final matching = notes.where((n) => n.id == noteId && !n.isDeleted);
+  if (matching.isEmpty) return;
+
+  final note = matching.first;
+  if (note.isLocked) {
+    if (!navContext.mounted) return;
+    final ok = await PinLockService.promptAndVerifyPin(navContext);
+    if (!ok) return;
+  }
+
+  navState.push(
+    MaterialPageRoute(
+      builder: (_) => note.isMarkdown
+          ? MarkdownEditorScreen(note: note)
+          : EditorScreen(note: note),
+    ),
+  );
+}
+
 void main() async {
   // Sicherstellen, dass die Flutter-Bindings bereit sind,
   // da wir asynchron die Datenbank laden, bevor die UI zeichnet.
@@ -40,7 +71,7 @@ void main() async {
   await DatabaseService.initialize();
 
   // Lokale Benachrichtigungen für Erinnerungen initialisieren & synchronisieren
-  await NotificationService.initialize();
+  await NotificationService.initialize(onNotificationTap: openNoteById);
   final existingNotes = await DatabaseService().getAllNotes();
   await NotificationService.rescheduleAllReminders(existingNotes);
 
@@ -55,6 +86,13 @@ void main() async {
   themeColorNotifier.value = getColorFromName(savedColor);
 
   runApp(const EasyQuillApp());
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final pendingId = NotificationService.consumePendingNoteId();
+    if (pendingId != null) {
+      openNoteById(pendingId);
+    }
+  });
 }
 
 class EasyQuillApp extends StatelessWidget {
@@ -69,6 +107,7 @@ class EasyQuillApp extends StatelessWidget {
           valueListenable: themeColorNotifier,
           builder: (context, themeColor, child) {
             return MaterialApp(
+              navigatorKey: appNavigatorKey,
               title: 'EasyQuill',
               debugShowCheckedModeBanner: false,
               theme: ThemeData(

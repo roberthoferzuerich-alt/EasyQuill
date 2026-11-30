@@ -7,6 +7,7 @@ import 'package:easy_quill/data/models/note_model.dart';
 import 'package:easy_quill/data/services/database_backend.dart';
 import 'package:easy_quill/data/services/database_service.dart';
 import 'package:easy_quill/data/services/notification_service.dart';
+import 'package:easy_quill/data/services/pin_lock_service.dart';
 
 class FakeDatabaseBackend implements DatabaseBackend {
   final List<NoteModel> _notes = [];
@@ -223,6 +224,16 @@ void main() {
       final notifId = NotificationService.notificationIdForNote(largeId);
       expect(notifId, greaterThanOrEqualTo(0));
       expect(notifId, lessThanOrEqualTo(0x7FFFFFFF));
+    });
+  });
+
+  group('PinLockService', () {
+    test('sets and verifies PIN hash securely', () async {
+      expect(await PinLockService.hasPin(), isFalse);
+      await PinLockService.setPin('1234');
+      expect(await PinLockService.hasPin(), isTrue);
+      expect(await PinLockService.verifyPin('1234'), isTrue);
+      expect(await PinLockService.verifyPin('9999'), isFalse);
     });
   });
 }

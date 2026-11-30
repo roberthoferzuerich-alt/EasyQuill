@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 
@@ -49,11 +50,16 @@ class _EditorScreenState extends State<EditorScreen> {
   String? _backgroundPattern;
   double? _backgroundOpacity;
   bool _movedToTrash = false;
+  NoteModel? _currentNote;
+  Timer? _autoSaveTimer;
+  bool _isSaving = false;
+  bool _justSaved = false;
 
   @override
   void initState() {
     super.initState();
 
+    _currentNote = widget.note;
     _loadAvailableCategories();
     _loadCustomBackgrounds();
     _loadDefaultFontSettings();
@@ -86,6 +92,22 @@ class _EditorScreenState extends State<EditorScreen> {
       _backgroundPattern = null;
       _backgroundOpacity = null;
     }
+
+    _titleController.addListener(_onContentChanged);
+    _quillController.addListener(_onContentChanged);
+  }
+
+  void _onContentChanged() {
+    if (_movedToTrash) return;
+    if (mounted) {
+      setState(() {
+        _justSaved = false;
+      });
+    }
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(const Duration(seconds: 2), () {
+      _saveNote(fromAutoSave: true);
+    });
   }
 
   Future<void> _loadDefaultFontSettings() async {
@@ -100,6 +122,9 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
+    _titleController.removeListener(_onContentChanged);
+    _quillController.removeListener(_onContentChanged);
     _titleController.dispose();
     _quillController.dispose();
     super.dispose();
@@ -135,20 +160,25 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   // Methode zum Speichern der Notiz
-  Future<void> _saveNote() async {
+  Future<void> _saveNote({bool fromAutoSave = false}) async {
     if (_movedToTrash) return;
+    _autoSaveTimer?.cancel();
     final title = _titleController.text.trim();
     final isEditorEmpty = _quillController.document.isEmpty();
 
     if (title.isEmpty && isEditorEmpty) {
-      if (widget.note != null) {
-        await _databaseService.deleteNote(widget.note!.id);
+      if (!fromAutoSave && _currentNote != null) {
+        await _databaseService.deleteNote(_currentNote!.id);
       }
       return;
     }
 
+    if (fromAutoSave && mounted) {
+      setState(() => _isSaving = true);
+    }
+
     final noteToSave =
-        widget.note ??
+        _currentNote ??
         NoteModel(
           title: title.isEmpty ? 'Unbenannte Notiz' : title,
           contentJson: '',
@@ -176,6 +206,14 @@ class _EditorScreenState extends State<EditorScreen> {
     noteToSave.updateContentFromQuill(_quillController.document);
 
     await _databaseService.saveNote(noteToSave);
+    _currentNote = noteToSave;
+
+    if (fromAutoSave && mounted) {
+      setState(() {
+        _isSaving = false;
+        _justSaved = true;
+      });
+    }
   }
 
   Future<void> _moveToTrash() async {
@@ -205,9 +243,10 @@ class _EditorScreenState extends State<EditorScreen> {
     if (confirmed != true) return;
 
     _movedToTrash = true;
-    if (widget.note != null) {
-      widget.note!.isDeleted = true;
-      await _databaseService.saveNote(widget.note!);
+    _autoSaveTimer?.cancel();
+    if (_currentNote != null) {
+      _currentNote!.isDeleted = true;
+      await _databaseService.saveNote(_currentNote!);
     }
     if (mounted) {
       Navigator.pop(context);
@@ -323,7 +362,7 @@ class _EditorScreenState extends State<EditorScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: VerticalDivider(
-                color: textColor.withOpacity(0.3),
+                color: textColor.withValues(alpha: 0.3),
                 thickness: 1,
                 width: 16,
               ),
@@ -412,7 +451,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   decoration: InputDecoration(
                     hintText: 'Titel',
                     hintStyle: baseStyle.copyWith(
-                      color: textColor.withOpacity(0.6),
+                      color: textColor.withValues(alpha: 0.6),
                     ), // Placeholder anpassen
                     border: InputBorder.none,
                   ),
@@ -507,6 +546,9 @@ class _EditorScreenState extends State<EditorScreen> {
                 ),
               ),
 
+              // Wort- & Zeichenzähler + Auto-Save Status
+              _buildEditorStatusBar(textColor),
+
               // Der neue Footer mit dem Schieberegler
               _buildFontSizeSlider(),
 
@@ -563,8 +605,8 @@ class _EditorScreenState extends State<EditorScreen> {
 
     return Container(
       color: isDark
-          ? Colors.black.withOpacity(0.1)
-          : Colors.white.withOpacity(0.3),
+          ? Colors.black.withValues(alpha: 0.1)
+          : Colors.white.withValues(alpha: 0.3),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
       child: Row(
         children: [
@@ -643,7 +685,7 @@ class _EditorScreenState extends State<EditorScreen> {
               children: [
                 TabBar(
                   labelColor: menuTextColor,
-                  unselectedLabelColor: menuTextColor.withOpacity(0.5),
+                  unselectedLabelColor: menuTextColor.withValues(alpha: 0.5),
                   indicatorColor: Colors.amber,
                   tabs: const [
                     Tab(icon: Icon(Icons.color_lens), text: 'Farben'),
@@ -749,8 +791,8 @@ class _EditorScreenState extends State<EditorScreen> {
                                   decoration: BoxDecoration(
                                     // Leicht transparenter Container, damit der Hintergrund etwas durchschimmert
                                     color: isDark
-                                        ? Colors.white.withOpacity(0.15)
-                                        : Colors.white.withOpacity(0.8),
+                                        ? Colors.white.withValues(alpha: 0.15)
+                                        : Colors.white.withValues(alpha: 0.8),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: isSelected
@@ -766,7 +808,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                         subIcon,
                                         color: isSelected
                                             ? Colors.amber.shade800
-                                            : menuTextColor.withOpacity(0.6),
+                                            : menuTextColor.withValues(alpha: 0.6),
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
@@ -790,7 +832,7 @@ class _EditorScreenState extends State<EditorScreen> {
                               Container(
                                 width: 1,
                                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                color: menuTextColor.withOpacity(0.2),
+                                color: menuTextColor.withValues(alpha: 0.2),
                               ),
                               ..._customBackgrounds.map((bgJson) {
                                 final name = bgJson['name'] as String;
@@ -847,7 +889,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                         alignment: Alignment.center,
                                         padding: const EdgeInsets.all(4),
                                         decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(0.05),
+                                          color: Colors.black.withValues(alpha: 0.05),
                                           borderRadius: BorderRadius.circular(11),
                                         ),
                                         child: Text(
@@ -901,8 +943,8 @@ class _EditorScreenState extends State<EditorScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: isDark
-                                      ? Colors.white.withOpacity(0.15)
-                                      : Colors.white.withOpacity(0.8),
+                                      ? Colors.white.withValues(alpha: 0.15)
+                                      : Colors.white.withValues(alpha: 0.8),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: isSelected
@@ -918,7 +960,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                       fontIcon,
                                       color: isSelected
                                           ? Colors.amber.shade800
-                                          : menuTextColor.withOpacity(0.6),
+                                          : menuTextColor.withValues(alpha: 0.6),
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
@@ -1067,8 +1109,80 @@ class _EditorScreenState extends State<EditorScreen> {
     ).then((_) => textController.dispose());
   }
 
-  // Öffnet den Dialog für Datum & Uhrzeit
+  Widget _buildEditorStatusBar(Color textColor) {
+    final plain = _quillController.document.toPlainText().trim();
+    final words = plain.isEmpty
+        ? 0
+        : plain.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final chars = plain.length;
+    final statusText = _isSaving
+        ? 'Speichert…'
+        : _justSaved
+            ? 'Gespeichert'
+            : '';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '$words ${words == 1 ? 'Wort' : 'Wörter'} · $chars Zeichen',
+            style: TextStyle(
+              fontSize: 11,
+              color: textColor.withValues(alpha: 0.6),
+            ),
+          ),
+          if (statusText.isNotEmpty)
+            Text(
+              statusText,
+              style: TextStyle(
+                fontSize: 11,
+                color: textColor.withValues(alpha: 0.6),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // Öffnet den Dialog für Datum & Uhrzeit (mit Option zum Entfernen)
   Future<void> _pickReminder() async {
+    if (_reminderAt != null) {
+      final action = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Erinnerung'),
+          content: Text(
+            'Aktuell gesetzt: ${_reminderAt!.day.toString().padLeft(2, '0')}.${_reminderAt!.month.toString().padLeft(2, '0')}.${_reminderAt!.year} ${_reminderAt!.hour.toString().padLeft(2, '0')}:${_reminderAt!.minute.toString().padLeft(2, '0')}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'remove'),
+              child: const Text(
+                'Entfernen',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'change'),
+              child: const Text('Ändern'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Schließen'),
+            ),
+          ],
+        ),
+      );
+      if (action == 'remove') {
+        setState(() => _reminderAt = null);
+        _onContentChanged();
+        return;
+      }
+      if (action != 'change' || !mounted) return;
+    }
+
     final date = await showDatePicker(
       context: context,
       initialDate: _reminderAt ?? DateTime.now(),
@@ -1090,6 +1204,7 @@ class _EditorScreenState extends State<EditorScreen> {
         time.minute,
       );
     });
+    _onContentChanged();
   }
 
   // --- BILD-OPTIONEN & PROPORTIONALER RESIZER ---
@@ -1175,7 +1290,7 @@ class _EditorScreenState extends State<EditorScreen> {
         decoration: BoxDecoration(
           color: isSelected ? Colors.amber : Colors.transparent,
           border: Border.all(
-            color: isSelected ? Colors.amber : textColor.withOpacity(0.3),
+            color: isSelected ? Colors.amber : textColor.withValues(alpha: 0.3),
             width: 1.5,
           ),
           borderRadius: BorderRadius.circular(8),
@@ -1206,7 +1321,7 @@ class _EditorScreenState extends State<EditorScreen> {
             const SizedBox(height: 4),
             Text(
               label,
-              style: TextStyle(color: textColor.withOpacity(0.8), fontSize: 12),
+              style: TextStyle(color: textColor.withValues(alpha: 0.8), fontSize: 12),
             ),
           ],
         ),
@@ -1272,12 +1387,12 @@ class _EditorScreenState extends State<EditorScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: textColor.withOpacity(0.8),
+                      color: textColor.withValues(alpha: 0.8),
                     ),
                   ),
                   Row(
                     children: [
-                      Icon(Icons.photo_size_select_large, color: textColor.withOpacity(0.6)),
+                      Icon(Icons.photo_size_select_large, color: textColor.withValues(alpha: 0.6)),
                       Expanded(
                         child: Slider(
                           value: currentWidth.clamp(50.0, MediaQuery.sizeOf(context).width - 32),
@@ -1317,7 +1432,7 @@ class _EditorScreenState extends State<EditorScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: textColor.withOpacity(0.8),
+                      color: textColor.withValues(alpha: 0.8),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1798,7 +1913,7 @@ class _CustomCheckboxBuilder extends quill.QuillCheckboxBuilder {
           },
           shape: const CircleBorder(),
           activeColor: Colors.amber,
-          side: BorderSide(color: textColor.withOpacity(0.5), width: 1.5),
+          side: BorderSide(color: textColor.withValues(alpha: 0.5), width: 1.5),
         ),
       ),
     );

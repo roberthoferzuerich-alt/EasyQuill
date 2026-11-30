@@ -9,6 +9,14 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
+  static void Function(int noteId)? _onNotificationTap;
+  static int? _pendingNoteId;
+
+  static int? consumePendingNoteId() {
+    final id = _pendingNoteId;
+    _pendingNoteId = null;
+    return id;
+  }
 
   static const String _channelId = 'easy_quill_reminders';
   static const String _channelName = 'Notiz-Erinnerungen';
@@ -24,7 +32,10 @@ class NotificationService {
 
   static int notificationIdForNote(int noteId) => noteId & 0x7FFFFFFF;
 
-  static Future<void> initialize() async {
+  static Future<void> initialize({
+    void Function(int noteId)? onNotificationTap,
+  }) async {
+    _onNotificationTap = onNotificationTap;
     if (_initialized || !_isSupportedPlatform) return;
     try {
       tz.initializeTimeZones();
@@ -48,7 +59,27 @@ class NotificationService {
         macOS: darwinSettings,
       );
 
-      await _plugin.initialize(settings: settings);
+      await _plugin.initialize(
+        settings: settings,
+        onDidReceiveNotificationResponse: (response) {
+          final id = int.tryParse(response.payload ?? '');
+          if (id == null) return;
+          if (_onNotificationTap != null) {
+            _onNotificationTap!(id);
+          } else {
+            _pendingNoteId = id;
+          }
+        },
+      );
+
+      final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp == true) {
+        final launchId =
+            int.tryParse(launchDetails?.notificationResponse?.payload ?? '');
+        if (launchId != null) {
+          _pendingNoteId = launchId;
+        }
+      }
 
       if (defaultTargetPlatform == TargetPlatform.android) {
         final androidPlugin = _plugin.resolvePlatformSpecificImplementation<

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
@@ -35,6 +36,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   ViewMode _currentMode = ViewMode.split;
   DateTime? _reminderAt;
   bool _movedToTrash = false;
+  Timer? _autoSaveTimer;
+  bool _isSaving = false;
+  bool _justSaved = false;
 
   @override
   void initState() {
@@ -42,25 +46,50 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _textController = _MarkdownSyntaxController(text: widget.note.markdownText);
     _titleController = TextEditingController(text: widget.note.title);
     _reminderAt = widget.note.reminderAt;
+    _titleController.addListener(_onContentChanged);
+    _textController.addListener(_onContentChanged);
+  }
+
+  void _onContentChanged() {
+    if (_movedToTrash) return;
+    if (mounted) {
+      setState(() {
+        _justSaved = false;
+      });
+    }
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(const Duration(seconds: 2), () {
+      _saveNote(fromAutoSave: true);
+    });
   }
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
+    _titleController.removeListener(_onContentChanged);
+    _textController.removeListener(_onContentChanged);
     _textController.dispose();
     _titleController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveNote() async {
+  Future<void> _saveNote({bool fromAutoSave = false}) async {
     if (_movedToTrash) return;
+    _autoSaveTimer?.cancel();
     final title = _titleController.text.trim();
     final content = _textController.text.trim();
 
     if (title.isEmpty && content.isEmpty) {
-      if (widget.note.id != NoteModel.autoIncrementId && widget.note.id > 0) {
+      if (!fromAutoSave &&
+          widget.note.id != NoteModel.autoIncrementId &&
+          widget.note.id > 0) {
         await _databaseService.deleteNote(widget.note.id);
       }
       return;
+    }
+
+    if (fromAutoSave && mounted) {
+      setState(() => _isSaving = true);
     }
 
     widget.note.title = title.isEmpty ? 'Unbenannte Notiz' : title;
@@ -68,6 +97,13 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     widget.note.updatedAt = DateTime.now();
     widget.note.reminderAt = _reminderAt;
     await _databaseService.saveNote(widget.note);
+
+    if (fromAutoSave && mounted) {
+      setState(() {
+        _isSaving = false;
+        _justSaved = true;
+      });
+    }
   }
 
   Future<void> _moveToTrash() async {
@@ -97,6 +133,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     if (confirmed != true) return;
 
     _movedToTrash = true;
+    _autoSaveTimer?.cancel();
     if (widget.note.id != NoteModel.autoIncrementId && widget.note.id > 0) {
       widget.note.isDeleted = true;
       await _databaseService.saveNote(widget.note);
@@ -161,7 +198,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
             ),
             decoration: InputDecoration(
               hintText: 'Titel',
-              hintStyle: TextStyle(color: textColor.withOpacity(0.6)),
+              hintStyle: TextStyle(color: textColor.withValues(alpha: 0.6)),
               border: InputBorder.none,
             ),
           ),
@@ -197,7 +234,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: VerticalDivider(
-                color: textColor.withOpacity(0.3),
+                color: textColor.withValues(alpha: 0.3),
                 thickness: 1,
                 width: 16,
               ),
@@ -271,7 +308,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
             // Eine erweiterte Markdown-Toolbar
             if (_currentMode != ViewMode.preview)
               Container(
-                color: isDark ? Colors.black26 : Colors.black.withOpacity(0.05),
+                color: isDark ? Colors.black26 : Colors.black.withValues(alpha: 0.05),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -391,23 +428,113 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                     if (_currentMode == ViewMode.split)
                       VerticalDivider(
                         width: 1,
-                        color: textColor.withOpacity(0.2),
+                        color: textColor.withValues(alpha: 0.2),
                       ),
                     if (_currentMode != ViewMode.editor)
                       Expanded(
                         child: Markdown(
                           data: _textController.text,
+                          selectable: true,
                           styleSheet:
                               MarkdownStyleSheet.fromTheme(
                                 Theme.of(context),
                               ).copyWith(
                                 p: TextStyle(
                                   color: textColor,
-                                  fontSize: 16 * widget.note.fontSizeMultiplier,
+                                  fontSize: 15 * widget.note.fontSizeMultiplier,
+                                  height: 1.5,
                                 ),
-                                h1: TextStyle(color: textColor),
-                                h2: TextStyle(color: textColor),
-                                h3: TextStyle(color: textColor),
+                                h1: TextStyle(
+                                  color: textColor,
+                                  fontSize: 26 * widget.note.fontSizeMultiplier,
+                                  fontWeight: FontWeight.bold,
+                                  height: 1.3,
+                                ),
+                                h2: TextStyle(
+                                  color: textColor,
+                                  fontSize: 21 * widget.note.fontSizeMultiplier,
+                                  fontWeight: FontWeight.bold,
+                                  height: 1.35,
+                                ),
+                                h3: TextStyle(
+                                  color: textColor,
+                                  fontSize: 18 * widget.note.fontSizeMultiplier,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.4,
+                                ),
+                                strong: TextStyle(
+                                  color: textColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                em: TextStyle(
+                                  color: textColor,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                                listBullet: TextStyle(
+                                  color: textColor,
+                                  fontSize: 15 * widget.note.fontSizeMultiplier,
+                                ),
+                                code: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 13.5 * widget.note.fontSizeMultiplier,
+                                  color: isDark
+                                      ? Colors.amber.shade200
+                                      : Colors.deepOrange.shade800,
+                                  backgroundColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.1)
+                                      : Colors.black.withValues(alpha: 0.06),
+                                ),
+                                codeblockPadding: const EdgeInsets.all(12),
+                                codeblockDecoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.black.withValues(alpha: 0.35)
+                                      : Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: textColor.withValues(alpha: 0.15),
+                                  ),
+                                ),
+                                blockquotePadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                blockquoteDecoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.08),
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: Theme.of(context).colorScheme.primary,
+                                      width: 4,
+                                    ),
+                                  ),
+                                  borderRadius: const BorderRadius.only(
+                                    topRight: Radius.circular(6),
+                                    bottomRight: Radius.circular(6),
+                                  ),
+                                ),
+                                tableBorder: TableBorder.all(
+                                  color: textColor.withValues(alpha: 0.25),
+                                  width: 1,
+                                ),
+                                tableHead: TextStyle(
+                                  color: textColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                tableBody: TextStyle(color: textColor),
+                                tableCellsPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                horizontalRuleDecoration: BoxDecoration(
+                                  border: Border(
+                                    top: BorderSide(
+                                      width: 1,
+                                      color: textColor.withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                ),
                               ),
                         ),
                       ),
@@ -415,6 +542,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                 ),
               ),
             ),
+            _buildMarkdownStatusBar(textColor),
           ],
         ),
       ),
@@ -565,7 +693,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                     Flexible(
                       child: Container(
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                          border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         padding: const EdgeInsets.all(4),
@@ -590,14 +718,14 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                                           decoration: InputDecoration(
                                             hintText: isHeader ? 'Kopf ${c + 1}' : 'Zelle ${r}_${c + 1}',
                                             filled: isHeader,
-                                            fillColor: isHeader ? Colors.amber.withOpacity(0.08) : null,
+                                            fillColor: isHeader ? Colors.amber.withValues(alpha: 0.08) : null,
                                             contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                                             focusedBorder: OutlineInputBorder(
                                               borderSide: const BorderSide(color: Colors.amber, width: 1.5),
                                               borderRadius: BorderRadius.circular(6),
                                             ),
                                             enabledBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(color: Colors.grey.withOpacity(0.4)),
+                                              borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.4)),
                                               borderRadius: BorderRadius.circular(6),
                                             ),
                                           ),
@@ -684,7 +812,84 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
   }
 
+  Widget _buildMarkdownStatusBar(Color textColor) {
+    final text = _textController.text.trim();
+    final words = text.isEmpty
+        ? 0
+        : text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final chars = text.length;
+    final statusText = _isSaving
+        ? 'Speichert…'
+        : _justSaved
+            ? 'Gespeichert'
+            : '';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: textColor.withValues(alpha: 0.12)),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '$words ${words == 1 ? 'Wort' : 'Wörter'} · $chars Zeichen',
+            style: TextStyle(
+              fontSize: 11,
+              color: textColor.withValues(alpha: 0.6),
+            ),
+          ),
+          if (statusText.isNotEmpty)
+            Text(
+              statusText,
+              style: TextStyle(
+                fontSize: 11,
+                color: textColor.withValues(alpha: 0.6),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _pickReminder() async {
+    if (_reminderAt != null) {
+      final action = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Erinnerung'),
+          content: Text(
+            'Aktuell gesetzt: ${_reminderAt!.day.toString().padLeft(2, '0')}.${_reminderAt!.month.toString().padLeft(2, '0')}.${_reminderAt!.year} ${_reminderAt!.hour.toString().padLeft(2, '0')}:${_reminderAt!.minute.toString().padLeft(2, '0')}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'remove'),
+              child: const Text(
+                'Entfernen',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'change'),
+              child: const Text('Ändern'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Schließen'),
+            ),
+          ],
+        ),
+      );
+      if (action == 'remove') {
+        setState(() => _reminderAt = null);
+        _onContentChanged();
+        return;
+      }
+      if (action != 'change' || !mounted) return;
+    }
+
     final date = await showDatePicker(
       context: context,
       initialDate: _reminderAt ?? DateTime.now(),
@@ -706,6 +911,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         time.minute,
       );
     });
+    _onContentChanged();
   }
 
   Future<pw.ImageProvider?> _fetchPdfImage(String source) async {
@@ -1006,7 +1212,7 @@ class _MarkdownSyntaxController extends TextEditingController {
           matchStyle = matchStyle.copyWith(
             fontFamily: 'monospace',
             color: Colors.redAccent,
-            backgroundColor: Colors.grey.withOpacity(0.2),
+            backgroundColor: Colors.grey.withValues(alpha: 0.2),
           );
         } else if (match[6] != null) {
           // Link
