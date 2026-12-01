@@ -6,6 +6,7 @@ import 'data/services/pin_lock_service.dart';
 import 'features/editor/screens/editor_screen.dart';
 import 'features/editor/screens/markdown_editor_screen.dart';
 import 'features/home/screens/home_screen.dart';
+import 'features/releases/screens/release_screen.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -128,7 +129,45 @@ class EasyQuillApp extends StatelessWidget {
                 quill.FlutterQuillLocalizations.delegate,
               ],
               supportedLocales: const [Locale('de', 'DE'), Locale('en', 'US')],
-              home: const HomeScreen(),
+              onGenerateInitialRoutes: (String initialRoute) {
+                final normalized = initialRoute.toLowerCase();
+                final isReleases =
+                    normalized == '/releases' ||
+                    normalized.startsWith('/releases?') ||
+                    Uri.base.queryParameters['view']?.toLowerCase() ==
+                        'releases';
+                if (isReleases) {
+                  return [
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: '/'),
+                      builder: (_) => const HomeScreen(),
+                    ),
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: '/releases'),
+                      builder: (_) => const ReleaseScreen(),
+                    ),
+                  ];
+                }
+                return [
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: '/'),
+                    builder: (_) => const HomeScreen(),
+                  ),
+                ];
+              },
+              onGenerateRoute: (RouteSettings settings) {
+                final name = (settings.name ?? '/').toLowerCase();
+                if (name == '/releases' || name.startsWith('/releases?')) {
+                  return MaterialPageRoute(
+                    settings: settings,
+                    builder: (_) => const ReleaseScreen(),
+                  );
+                }
+                return MaterialPageRoute(
+                  settings: settings,
+                  builder: (_) => const HomeScreen(),
+                );
+              },
             );
           },
         );
