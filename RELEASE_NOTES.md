@@ -1,16 +1,15 @@
-# EasyQuill v1.0.0 🪶
+# EasyQuill v1.1.0 🪶
 
-Offizielles Release von **EasyQuill** – dem modernen, datenschutzfreundlichen Rich-Text- & Markdown-Notizen-Editor von Robert Hofer (Zürich).
+Neues Funktions-Release von **EasyQuill** – dem modernen, datenschutzfreundlichen Rich-Text- & Markdown-Notizen-Editor von Robert Hofer (Zürich).
 
-## ✨ Highlights
+## ✨ Neuerungen in v1.1.0
 
-- 📝 **Rich-Text- & Markdown-Editor:** Formatierte Notizen (Flutter Quill) sowie dedizierter Markdown-Modus mit Vorschau
-- 🖼️ **Bilder & Zuschneiden:** Bilder direkt in Notizen einfügen, zuschneiden und lokal speichern
-- 📅 **Kalender & Erinnerungen:** Erinnerungsdaten mit Kalenderansicht und lokalen Push-Benachrichtigungen
-- 🗂️ **Organisation:** Anheften (Pinning), Tags, Echtzeit-Volltextsuche, Archiv, Papierkorb sowie Raster- & Listenansicht
-- 📄 **PDF-Export & Drucken:** Nativer PDF-Export, direktes Drucken und Teilen aus der App
-- 💾 **100 % Lokal & Backup-System:** Schnelle lokale Speicherung (Isar auf Android/Desktop, Web-Speicher im Browser), automatische Backups mit Rotation sowie JSON-Export/-Import
-- 🎨 **Personalisierung:** Light & Dark Mode, wählbare Akzentfarben sowie individuelle Notiz-Hintergründe
+- 🆕 **Releases & Neuerungen:** Neuer Release-Screen im Menü mit vollständiger Versionshistorie und automatischer Release-Prüfung beim Bauen
+- 🔒 **PIN-Sperre:** Einzelne Notizen sicher per PIN schützen
+- ☑️ **Mehrfachauswahl (Bulk-Select):** Mehrere Notizen gleichzeitig auf der Startseite auswählen und verwalten
+- 💾 **Auto-Save, Vorlagen & Deep-Links:** Automatisches Speichern, wiederverwendbare Notiz-Vorlagen, Deep-Links und direkter Markdown-Import aus der Zwischenablage
+- 🎨 **Farbauswahl auf Karten & im Markdown-Editor:** Hintergrundfarben direkt auf den Kacheln und im Markdown-Editor anpassen
+- 🗑️ **Schneller Papierkorb & kompaktere AppBar:** Direkter Papierkorb-Button auf Notiz-Karten und in den Editor-AppBars bei aufgeräumter Oberfläche
 
 ## 📲 Installation (Android)
 

@@ -1,0 +1,90 @@
+[
+  {
+    "version": "1.1.0",
+    "date": "2026-12-01",
+    "title": "PIN-Sperre, Vorlagen, Farbauswahl & Release-Screen",
+    "summary": "Großes Funktions-Update mit PIN-Schutz, Mehrfachauswahl, Auto-Save, Vorlagen, direkter Farbauswahl im Markdown-Editor sowie dem neuen Release-Screen.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer Release-Screen („Releases & Neuerungen“) im Menü mit vollständiger Versionshistorie und automatischer Release-Prüfung beim Bauen"
+      },
+      {
+        "type": "feature",
+        "text": "PIN-Sperre zum Schützen sensibler Notizen"
+      },
+      {
+        "type": "feature",
+        "text": "Mehrfachauswahl (Bulk-Select) auf der Startseite für schnelle Sammelaktionen"
+      },
+      {
+        "type": "feature",
+        "text": "Auto-Save, Notiz-Vorlagen, Deep-Links sowie direkter Markdown-Import aus der Zwischenablage"
+      },
+      {
+        "type": "feature",
+        "text": "Farbauswahl direkt auf Notiz-Karten und im Markdown-Editor"
+      },
+      {
+        "type": "improvement",
+        "text": "Kompaktere Editor-AppBar und direkter Papierkorb-Button auf Notiz-Karten sowie in den Editor-AppBars"
+      }
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-11-29",
+    "title": "Offizielles Erst-Release",
+    "summary": "Erstes vollwertiges Release von EasyQuill für Android, Desktop und Web mit Rich-Text, Markdown, lokalen Benachrichtigungen und Backup-System.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Rich-Text-Editor (Flutter Quill) und dedizierter Markdown-Editor mit Live-Vorschau und Syntax-Highlighting"
+      },
+      {
+        "type": "feature",
+        "text": "Bilder direkt einfügen, zuschneiden, skalieren und lokal speichern"
+      },
+      {
+        "type": "feature",
+        "text": "Kalenderansicht und Erinnerungen mit lokalen Push-Benachrichtigungen"
+      },
+      {
+        "type": "feature",
+        "text": "Organisation mit Anheften (Pinning), Tags, Volltextsuche, Archiv, Papierkorb sowie Raster- und Listenansicht"
+      },
+      {
+        "type": "feature",
+        "text": "Nativer PDF- & HTML-Export, Druckfunktion und Teilen direkt aus der App"
+      },
+      {
+        "type": "feature",
+        "text": "100 % lokale Datenspeicherung (Isar Community & Web-Speicher) mit manuellem und automatischem Backup, Rollback-Schutz sowie JSON-Export/-Import"
+      },
+      {
+        "type": "improvement",
+        "text": "Light & Dark Mode, wählbare Akzentfarben sowie eigene Hintergrund-Muster (Linien, Karos, Punkte, Notenlinien, Cornell)"
+      }
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-11-01",
+    "title": "Erste Beta-Version",
+    "summary": "Grundgerüst der Notizen-App mit erstem Editor, lokaler Speicherung und Basis-Navigation.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Erstellen, Bearbeiten und Löschen von Rich-Text-Notizen"
+      },
+      {
+        "type": "feature",
+        "text": "Erste Kachel- und Listenansicht auf der Startseite"
+      },
+      {
+        "type": "feature",
+        "text": "Lokale Isar-Datenbank für Offline-Nutzung"
+      }
+    ]
+  }
+]

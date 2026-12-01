@@ -35,6 +35,12 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
+      - name: Verify Release Metadata & Changelog
+        run: dart run tool/check_release.dart
+
+      - name: Run Tests
+        run: flutter test
+
       - name: Build Web Application
         run: flutter build web --release --base-href /EasyQuill/
 

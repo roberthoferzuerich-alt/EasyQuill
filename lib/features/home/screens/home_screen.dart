@@ -19,6 +19,7 @@ import '../../tags/screens/tags_screen.dart';
 import '../widgets/screens/widget_style_screen.dart';
 import '../../editor/screens/markdown_editor_screen.dart';
 import '../../help/screens/help_screen.dart';
+import '../../releases/screens/release_screen.dart';
 import '../../about/screens/about_screen.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../../theme/background_pattern_painter.dart';
@@ -267,6 +268,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (context) => const HelpScreen()),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.new_releases_outlined),
+              title: const Text('Releases & Neuerungen'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ReleaseScreen(),
+                  ),
                 );
               },
             ),

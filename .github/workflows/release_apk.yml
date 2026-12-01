@@ -32,6 +32,15 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
+      - name: Verify Release Metadata & Changelog
+        run: dart run tool/check_release.dart
+
+      - name: Run Static Analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Tests
+        run: flutter test
+
       - name: Build Android Release APK
         run: flutter build apk --release
 
