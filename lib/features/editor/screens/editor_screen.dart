@@ -40,6 +40,11 @@ class _EditorScreenState extends State<EditorScreen> {
 
   late TextEditingController _titleController;
   late quill.QuillController _quillController;
+  final FocusNode _editorFocusNode = FocusNode();
+  final ScrollController _editorScrollController = ScrollController();
+  StreamSubscription<quill.DocChange>? _docChangeSubscription;
+  final ValueNotifier<String> _saveStatusNotifier = ValueNotifier<String>('');
+  final ValueNotifier<int> _statsRevisionNotifier = ValueNotifier<int>(0);
   late int _backgroundColor;
   late bool _isPinned;
   late List<String> _tags;
@@ -53,8 +58,6 @@ class _EditorScreenState extends State<EditorScreen> {
   bool _movedToTrash = false;
   NoteModel? _currentNote;
   Timer? _autoSaveTimer;
-  bool _isSaving = false;
-  bool _justSaved = false;
 
   @override
   void initState() {
@@ -95,16 +98,15 @@ class _EditorScreenState extends State<EditorScreen> {
     }
 
     _titleController.addListener(_onContentChanged);
-    _quillController.addListener(_onContentChanged);
+    _docChangeSubscription = _quillController.document.changes.listen((_) {
+      _onContentChanged();
+    });
   }
 
   void _onContentChanged() {
     if (_movedToTrash) return;
-    if (mounted) {
-      setState(() {
-        _justSaved = false;
-      });
-    }
+    _saveStatusNotifier.value = '';
+    _statsRevisionNotifier.value++;
     _autoSaveTimer?.cancel();
     _autoSaveTimer = Timer(const Duration(seconds: 2), () {
       _saveNote(fromAutoSave: true);
@@ -124,10 +126,14 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void dispose() {
     _autoSaveTimer?.cancel();
+    _docChangeSubscription?.cancel();
     _titleController.removeListener(_onContentChanged);
-    _quillController.removeListener(_onContentChanged);
     _titleController.dispose();
     _quillController.dispose();
+    _editorFocusNode.dispose();
+    _editorScrollController.dispose();
+    _saveStatusNotifier.dispose();
+    _statsRevisionNotifier.dispose();
     super.dispose();
   }
 
@@ -175,7 +181,7 @@ class _EditorScreenState extends State<EditorScreen> {
     }
 
     if (fromAutoSave && mounted) {
-      setState(() => _isSaving = true);
+      _saveStatusNotifier.value = 'Speichert…';
     }
 
     final noteToSave =
@@ -210,10 +216,7 @@ class _EditorScreenState extends State<EditorScreen> {
     _currentNote = noteToSave;
 
     if (fromAutoSave && mounted) {
-      setState(() {
-        _isSaving = false;
-        _justSaved = true;
-      });
+      _saveStatusNotifier.value = 'Gespeichert';
     }
   }
 
@@ -473,6 +476,8 @@ class _EditorScreenState extends State<EditorScreen> {
               Expanded(
                 child: quill.QuillEditor.basic(
                   controller: _quillController,
+                  focusNode: _editorFocusNode,
+                  scrollController: _editorScrollController,
                   config: quill.QuillEditorConfig(
                     placeholder: 'Notiz schreiben...',
                     expands: true,
@@ -1121,37 +1126,41 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Widget _buildEditorStatusBar(Color textColor) {
-    final plain = _quillController.document.toPlainText().trim();
-    final words = plain.isEmpty
-        ? 0
-        : plain.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
-    final chars = plain.length;
-    final statusText = _isSaving
-        ? 'Speichert…'
-        : _justSaved
-            ? 'Gespeichert'
-            : '';
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '$words ${words == 1 ? 'Wort' : 'Wörter'} · $chars Zeichen',
-            style: TextStyle(
-              fontSize: 11,
-              color: textColor.withValues(alpha: 0.6),
-            ),
+          ValueListenableBuilder<int>(
+            valueListenable: _statsRevisionNotifier,
+            builder: (context, _, _) {
+              final plain = _quillController.document.toPlainText().trim();
+              final words = plain.isEmpty
+                  ? 0
+                  : plain.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+              final chars = plain.length;
+              return Text(
+                '$words ${words == 1 ? 'Wort' : 'Wörter'} · $chars Zeichen',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: textColor.withValues(alpha: 0.6),
+                ),
+              );
+            },
           ),
-          if (statusText.isNotEmpty)
-            Text(
-              statusText,
-              style: TextStyle(
-                fontSize: 11,
-                color: textColor.withValues(alpha: 0.6),
-              ),
-            ),
+          ValueListenableBuilder<String>(
+            valueListenable: _saveStatusNotifier,
+            builder: (context, statusText, _) {
+              if (statusText.isEmpty) return const SizedBox.shrink();
+              return Text(
+                statusText,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: textColor.withValues(alpha: 0.6),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );

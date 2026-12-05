@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.1.2",
+    "date": "2026-12-05",
+    "title": "Bugfix für Standard-Notiz, Plus-Menü & PDF-Pfeile",
+    "summary": "Behebt die blockierte Texteingabe in der Standard-Notiz, den Layout-Overflow im Plus-Button-Menü sowie fehlende Pfeil-Symbole beim Drucken.",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "Texteingabe in der Standard-Notiz (Rich-Text-Editor) repariert: stabiler FocusNode und isolierte Status-Updates ohne Rebuild beim Tippen"
+      },
+      {
+        "type": "fix",
+        "text": "Overflow-Fehler beim Öffnen des Plus-Button-Menüs durch scrollbares BottomSheet behoben"
+      },
+      {
+        "type": "fix",
+        "text": "Noto Sans Symbols als Fallback-Schrift für Pfeile (→, ←, ⇒) beim PDF- & Web-Druck ergänzt"
+      }
+    ]
+  },
+  {
     "version": "1.1.1",
     "date": "2026-12-05",
     "title": "Sauberer PDF- & Druck-Export ohne Sonderzeichen",

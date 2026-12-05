@@ -1,12 +1,12 @@
-# EasyQuill v1.1.1 🪶
+# EasyQuill v1.1.2 🪶
 
-Patch-Release von **EasyQuill** – dem modernen, datenschutzfreundlichen Rich-Text- & Markdown-Notizen-Editor von Robert Hofer (Zürich).
+Wichtiges Bugfix-Release von **EasyQuill** – dem modernen, datenschutzfreundlichen Rich-Text- & Markdown-Notizen-Editor von Robert Hofer (Zürich).
 
-## 🛠️ Korrekturen & Verbesserungen in v1.1.1
+## 🛠️ Korrekturen in v1.1.2
 
-- 🖨️ **Sauberer PDF- & Druck-Export (Unicode):** Einsatz von **Noto Sans** & **Noto Sans Mono** inkl. automatischem Offline-Fallback, sodass Gedankenstriche (`—`, `–`), Pfeile (`→`) und Sonderzeichen nie mehr als durchgestrichene Kästchen (`▯`) gedruckt werden
-- ✨ **Echtes Markdown-Layout beim Drucken:** Unterstützung für **Fett**, *Kursiv*, `Inline-Code`, Links, eingerückte Unterlisten, Checkboxen, Trennlinien (`---`), Tabellen und Code-Blöcke
-- 📄 **Kein doppelter Titel:** Wenn die Markdown-Notiz mit `# Titel` beginnt, wird die Überschrift im Ausdruck nicht mehr doppelt gedruckt
+- ✍️ **Standard-Notiz (Rich-Text-Editor):** Blockierte Texteingabe behoben (fester `FocusNode` & `ScrollController` sowie isolierte Wortzähler-/Auto-Save-Updates ohne störendes Neuaufbauen beim Tippen)
+- 📱 **Plus-Button-Menü:** Layout-Overflow beim Öffnen des „Neue Notiz erstellen“-Menüs durch scrollbares BottomSheet behoben
+- 🖨️ **PDF- & Web-Druck:** **Noto Sans Symbols** als Fallback-Schrift für Pfeile (`→`, `←`, `⇒`) plus automatischer `->`-Fallback ergänzt
 
 ## 📲 Installation (Android)
 
