@@ -1745,6 +1745,7 @@ class _EditorScreenState extends State<EditorScreen> {
           ? 'Notiz'
           : _titleController.text.trim(),
       hasUnicodeFont: fonts.hasUnicodeFont,
+      hasSymbolsFont: fonts.hasSymbolsFont,
     );
 
     widgets.add(
@@ -1781,6 +1782,7 @@ class _EditorScreenState extends State<EditorScreen> {
             final leafText = PdfExportHelper.sanitizeText(
               child.toPlainText(),
               hasUnicodeFont: fonts.hasUnicodeFont,
+              hasSymbolsFont: fonts.hasSymbolsFont,
             );
             final leafStyle = child.style;
             final isBold = leafStyle.containsKey('bold');
@@ -1803,6 +1805,7 @@ class _EditorScreenState extends State<EditorScreen> {
         final text = PdfExportHelper.sanitizeText(
           node.toPlainText().trim(),
           hasUnicodeFont: fonts.hasUnicodeFont,
+          hasSymbolsFont: fonts.hasSymbolsFont,
         );
         if (text.isEmpty && spans.isEmpty) {
           widgets.add(pw.SizedBox(height: 5));

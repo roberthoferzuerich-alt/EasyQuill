@@ -26,13 +26,25 @@ void main() {
     test('preserves typographic unicode chars when unicode font is available',
         () {
       const raw = 'Installation — Lenovo → «Medium» ✅ 🪶';
-      final cleaned = PdfExportHelper.sanitizeText(raw, hasUnicodeFont: true);
+      final cleanedWithSymbols = PdfExportHelper.sanitizeText(
+        raw,
+        hasUnicodeFont: true,
+        hasSymbolsFont: true,
+      );
+      expect(cleanedWithSymbols, contains('—'));
+      expect(cleanedWithSymbols, contains('→'));
+      expect(cleanedWithSymbols, contains('«Medium»'));
+      expect(cleanedWithSymbols, contains('[OK]'));
+      expect(cleanedWithSymbols, isNot(contains('🪶')));
 
-      expect(cleaned, contains('—'));
-      expect(cleaned, contains('→'));
-      expect(cleaned, contains('«Medium»'));
-      expect(cleaned, contains('[OK]'));
-      expect(cleaned, isNot(contains('🪶')));
+      final cleanedWithoutSymbols = PdfExportHelper.sanitizeText(
+        raw,
+        hasUnicodeFont: true,
+        hasSymbolsFont: false,
+      );
+      expect(cleanedWithoutSymbols, contains('—'));
+      expect(cleanedWithoutSymbols, contains('->'));
+      expect(cleanedWithoutSymbols, isNot(contains('→')));
     });
   });
 

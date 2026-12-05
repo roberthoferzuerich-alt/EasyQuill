@@ -1073,6 +1073,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
       title: title,
       markdownText: _textController.text,
       hasUnicodeFont: fonts.hasUnicodeFont,
+      hasSymbolsFont: fonts.hasSymbolsFont,
       monoFont: fonts.monoFont,
       fetchImage: _fetchPdfImage,
     );
@@ -1137,6 +1138,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         final cleanSource = PdfExportHelper.sanitizeText(
           _textController.text,
           hasUnicodeFont: fonts.hasUnicodeFont,
+          hasSymbolsFont: fonts.hasSymbolsFont,
         );
         doc.addPage(
           pw.MultiPage(

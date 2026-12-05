@@ -7,11 +7,13 @@ class PdfFontBundle {
   final pw.ThemeData? theme;
   final pw.Font? monoFont;
   final bool hasUnicodeFont;
+  final bool hasSymbolsFont;
 
   const PdfFontBundle({
     required this.theme,
     required this.monoFont,
     required this.hasUnicodeFont,
+    this.hasSymbolsFont = false,
   });
 }
 
@@ -29,15 +31,22 @@ class PdfExportHelper {
       final boldItalic = await PdfGoogleFonts.notoSansBoldItalic();
       final mono = await PdfGoogleFonts.notoSansMonoRegular();
 
+      pw.Font? symbols;
+      try {
+        symbols = await PdfGoogleFonts.notoSansSymbolsRegular();
+      } catch (_) {}
+
       _cachedFonts = PdfFontBundle(
         theme: pw.ThemeData.withFont(
           base: regular,
           bold: bold,
           italic: italic,
           boldItalic: boldItalic,
+          fontFallback: symbols != null ? [symbols] : const [],
         ),
         monoFont: mono,
         hasUnicodeFont: true,
+        hasSymbolsFont: symbols != null,
       );
       return _cachedFonts!;
     } catch (e) {
@@ -51,7 +60,11 @@ class PdfExportHelper {
   }
 
   /// Bereinigt Sonderzeichen, die in PDF-Schriften sonst als ▯ (Kästchen) erscheinen.
-  static String sanitizeText(String input, {required bool hasUnicodeFont}) {
+  static String sanitizeText(
+    String input, {
+    required bool hasUnicodeFont,
+    bool hasSymbolsFont = false,
+  }) {
     var text = input
         // Unsichtbare Steuer-/Zero-Width-Zeichen entfernen
         .replaceAll(RegExp(r'[\u200B-\u200D\uFEFF\uFE0E\uFE0F]'), '')
@@ -77,6 +90,16 @@ class PdfExportHelper {
       ),
       '',
     );
+
+    // Pfeile sind nicht in Noto Sans enthalten (nur in Noto Sans Symbols)
+    if (!hasSymbolsFont) {
+      text = text
+          .replaceAll('→', '->')
+          .replaceAll('←', '<-')
+          .replaceAll('⇒', '=>')
+          .replaceAll('⇐', '<=')
+          .replaceAll('↔', '<->');
+    }
 
     if (!hasUnicodeFont) {
       // WinAnsi / Helvetica Fallback: alle typografischen Unicode-Zeichen ersetzen
@@ -130,17 +153,21 @@ class PdfExportHelper {
     pw.TextStyle? baseStyle,
     pw.Font? monoFont,
     required bool hasUnicodeFont,
+    bool hasSymbolsFont = false,
   }) {
     final effectiveBase = baseStyle ?? const pw.TextStyle(fontSize: 11);
     final spans = <pw.InlineSpan>[];
     var currentIndex = 0;
 
+    String clean(String s) => sanitizeText(
+          s,
+          hasUnicodeFont: hasUnicodeFont,
+          hasSymbolsFont: hasSymbolsFont,
+        );
+
     for (final match in _inlineMarkdownRegex.allMatches(raw)) {
       if (match.start > currentIndex) {
-        final plain = sanitizeText(
-          raw.substring(currentIndex, match.start),
-          hasUnicodeFont: hasUnicodeFont,
-        );
+        final plain = clean(raw.substring(currentIndex, match.start));
         if (plain.isNotEmpty) {
           spans.add(pw.TextSpan(text: plain, style: effectiveBase));
         }
@@ -150,7 +177,7 @@ class PdfExportHelper {
         // ***bold italic***
         spans.add(
           pw.TextSpan(
-            text: sanitizeText(match.group(2)!, hasUnicodeFont: hasUnicodeFont),
+            text: clean(match.group(2)!),
             style: effectiveBase.copyWith(
               fontWeight: pw.FontWeight.bold,
               fontStyle: pw.FontStyle.italic,
@@ -162,7 +189,7 @@ class PdfExportHelper {
         final content = match.group(4) ?? match.group(6)!;
         spans.add(
           pw.TextSpan(
-            text: sanitizeText(content, hasUnicodeFont: hasUnicodeFont),
+            text: clean(content),
             style: effectiveBase.copyWith(fontWeight: pw.FontWeight.bold),
           ),
         );
@@ -170,7 +197,7 @@ class PdfExportHelper {
         // *italic*
         spans.add(
           pw.TextSpan(
-            text: sanitizeText(match.group(8)!, hasUnicodeFont: hasUnicodeFont),
+            text: clean(match.group(8)!),
             style: effectiveBase.copyWith(fontStyle: pw.FontStyle.italic),
           ),
         );
@@ -178,7 +205,7 @@ class PdfExportHelper {
         // `code`
         spans.add(
           pw.TextSpan(
-            text: sanitizeText(match.group(10)!, hasUnicodeFont: hasUnicodeFont),
+            text: clean(match.group(10)!),
             style: effectiveBase.copyWith(
               font: monoFont ?? pw.Font.courier(),
               fontSize: (effectiveBase.fontSize ?? 11) - 0.5,
@@ -190,7 +217,7 @@ class PdfExportHelper {
         // ~~strikethrough~~
         spans.add(
           pw.TextSpan(
-            text: sanitizeText(match.group(12)!, hasUnicodeFont: hasUnicodeFont),
+            text: clean(match.group(12)!),
             style: effectiveBase.copyWith(
               decoration: pw.TextDecoration.lineThrough,
             ),
@@ -200,7 +227,7 @@ class PdfExportHelper {
         // [label](url)
         spans.add(
           pw.TextSpan(
-            text: sanitizeText(match.group(14)!, hasUnicodeFont: hasUnicodeFont),
+            text: clean(match.group(14)!),
             style: effectiveBase.copyWith(
               color: PdfColors.blue800,
               decoration: pw.TextDecoration.underline,
@@ -213,10 +240,7 @@ class PdfExportHelper {
     }
 
     if (currentIndex < raw.length) {
-      final tail = sanitizeText(
-        raw.substring(currentIndex),
-        hasUnicodeFont: hasUnicodeFont,
-      );
+      final tail = clean(raw.substring(currentIndex));
       if (tail.isNotEmpty) {
         spans.add(pw.TextSpan(text: tail, style: effectiveBase));
       }
@@ -225,7 +249,7 @@ class PdfExportHelper {
     if (spans.isEmpty) {
       spans.add(
         pw.TextSpan(
-          text: sanitizeText(raw, hasUnicodeFont: hasUnicodeFont),
+          text: clean(raw),
           style: effectiveBase,
         ),
       );
@@ -239,6 +263,7 @@ class PdfExportHelper {
     required String title,
     required String markdownText,
     required bool hasUnicodeFont,
+    bool hasSymbolsFont = false,
     pw.Font? monoFont,
     Future<pw.ImageProvider?> Function(String source)? fetchImage,
   }) async {
@@ -246,6 +271,7 @@ class PdfExportHelper {
     final cleanTitle = sanitizeText(
       title.trim().isEmpty ? 'Notiz' : title.trim(),
       hasUnicodeFont: hasUnicodeFont,
+      hasSymbolsFont: hasSymbolsFont,
     );
 
     widgets.add(
@@ -279,7 +305,11 @@ class PdfExportHelper {
         i++;
         while (i < lines.length && !lines[i].trim().startsWith('```')) {
           codeLines.add(
-            sanitizeText(lines[i], hasUnicodeFont: hasUnicodeFont),
+            sanitizeText(
+              lines[i],
+              hasUnicodeFont: hasUnicodeFont,
+              hasSymbolsFont: hasSymbolsFont,
+            ),
           );
           i++;
         }
@@ -348,6 +378,7 @@ class PdfExportHelper {
                                 ),
                                 monoFont: monoFont,
                                 hasUnicodeFont: hasUnicodeFont,
+                                hasSymbolsFont: hasSymbolsFont,
                               ),
                             ),
                           ),
@@ -368,6 +399,7 @@ class PdfExportHelper {
                               baseStyle: const pw.TextStyle(fontSize: 10),
                               monoFont: monoFont,
                               hasUnicodeFont: hasUnicodeFont,
+                              hasSymbolsFont: hasSymbolsFont,
                             ),
                           ),
                         ),
@@ -453,6 +485,7 @@ class PdfExportHelper {
                   ),
                   monoFont: monoFont,
                   hasUnicodeFont: hasUnicodeFont,
+                  hasSymbolsFont: hasSymbolsFont,
                 ),
               ),
             ),
@@ -485,6 +518,7 @@ class PdfExportHelper {
                     ),
                     monoFont: monoFont,
                     hasUnicodeFont: hasUnicodeFont,
+                    hasSymbolsFont: hasSymbolsFont,
                   ),
                 ),
               ),
@@ -542,6 +576,7 @@ class PdfExportHelper {
                         ),
                         monoFont: monoFont,
                         hasUnicodeFont: hasUnicodeFont,
+                        hasSymbolsFont: hasSymbolsFont,
                       ),
                     ),
                   ),
@@ -593,6 +628,7 @@ class PdfExportHelper {
                         ),
                         monoFont: monoFont,
                         hasUnicodeFont: hasUnicodeFont,
+                        hasSymbolsFont: hasSymbolsFont,
                       ),
                     ),
                   ),
@@ -617,6 +653,7 @@ class PdfExportHelper {
                   baseStyle: const pw.TextStyle(fontSize: 11, lineSpacing: 2),
                   monoFont: monoFont,
                   hasUnicodeFont: hasUnicodeFont,
+                  hasSymbolsFont: hasSymbolsFont,
                 ),
               ),
             ),
