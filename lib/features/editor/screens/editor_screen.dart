@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:vsc_quill_delta_to_html/vsc_quill_delta_to_html.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/pdf_export_helper.dart';
 import 'package:flutter_quill_extensions/flutter_quill_extensions.dart';
 import 'package:flutter_quill_extensions/src/editor/image/widgets/image.dart' show ImageTapWrapper;
 import 'package:flutter_quill_extensions/src/editor/image/image_load_utils.dart';
@@ -1736,11 +1737,15 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<Uint8List> _generateNativePdf(PdfPageFormat format) async {
-    final pdfDoc = pw.Document();
+    final fonts = await PdfExportHelper.loadFonts();
+    final pdfDoc = pw.Document(theme: fonts.theme);
     final List<pw.Widget> widgets = [];
-    final title = _titleController.text.trim().isEmpty
-        ? 'Notiz'
-        : _titleController.text.trim();
+    final title = PdfExportHelper.sanitizeText(
+      _titleController.text.trim().isEmpty
+          ? 'Notiz'
+          : _titleController.text.trim(),
+      hasUnicodeFont: fonts.hasUnicodeFont,
+    );
 
     widgets.add(
       pw.Header(
@@ -1773,7 +1778,10 @@ class _EditorScreenState extends State<EditorScreen> {
               }
             }
           } else if (child is quill.Leaf) {
-            final leafText = child.toPlainText();
+            final leafText = PdfExportHelper.sanitizeText(
+              child.toPlainText(),
+              hasUnicodeFont: fonts.hasUnicodeFont,
+            );
             final leafStyle = child.style;
             final isBold = leafStyle.containsKey('bold');
             final isItalic = leafStyle.containsKey('italic');
@@ -1792,7 +1800,10 @@ class _EditorScreenState extends State<EditorScreen> {
           }
         }
 
-        final text = node.toPlainText().trim();
+        final text = PdfExportHelper.sanitizeText(
+          node.toPlainText().trim(),
+          hasUnicodeFont: fonts.hasUnicodeFont,
+        );
         if (text.isEmpty && spans.isEmpty) {
           widgets.add(pw.SizedBox(height: 5));
           continue;

@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import '../widgets/image_crop_dialog.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/pdf_export_helper.dart';
 import '../../../theme/background_pattern_painter.dart';
 
 enum ViewMode { editor, preview, split }
@@ -1062,103 +1063,19 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   }
 
   Future<Uint8List> _generateNativePdf(PdfPageFormat format) async {
-    final pdfDoc = pw.Document();
-    final List<pw.Widget> widgets = [];
+    final fonts = await PdfExportHelper.loadFonts();
+    final pdfDoc = pw.Document(theme: fonts.theme);
     final title = _titleController.text.trim().isEmpty
         ? 'Notiz'
         : _titleController.text.trim();
 
-    widgets.add(
-      pw.Header(
-        level: 0,
-        child: pw.Text(
-          title,
-          style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold),
-        ),
-      ),
+    final widgets = await PdfExportHelper.buildMarkdownWidgets(
+      title: title,
+      markdownText: _textController.text,
+      hasUnicodeFont: fonts.hasUnicodeFont,
+      monoFont: fonts.monoFont,
+      fetchImage: _fetchPdfImage,
     );
-    widgets.add(pw.SizedBox(height: 10));
-
-    final imgRegex = RegExp(r'!\[.*?\]\((.*?)\)');
-    final lines = _textController.text.split('\n');
-    for (final line in lines) {
-      final imgMatch = imgRegex.firstMatch(line);
-      if (imgMatch != null) {
-        final imageSource = imgMatch.group(1);
-        if (imageSource != null && imageSource.isNotEmpty) {
-          final pdfImage = await _fetchPdfImage(imageSource);
-          if (pdfImage != null) {
-            widgets.add(
-              pw.Container(
-                alignment: pw.Alignment.center,
-                margin: const pw.EdgeInsets.symmetric(vertical: 8),
-                child: pw.Image(pdfImage, height: 300),
-              ),
-            );
-          }
-        }
-        continue;
-      }
-
-      if (line.startsWith('# ')) {
-        widgets.add(
-          pw.Header(
-            level: 1,
-            child: pw.Text(
-              line.substring(2),
-              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-        );
-      } else if (line.startsWith('## ')) {
-        widgets.add(
-          pw.Header(
-            level: 2,
-            child: pw.Text(
-              line.substring(3),
-              style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-        );
-      } else if (line.startsWith('### ')) {
-        widgets.add(
-          pw.Header(
-            level: 3,
-            child: pw.Text(
-              line.substring(4),
-              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-        );
-      } else if (line.startsWith('- ') || line.startsWith('* ')) {
-        widgets.add(pw.Bullet(text: line.substring(2)));
-      } else if (line.startsWith('> ')) {
-        widgets.add(
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(left: 10),
-            child: pw.Container(
-              decoration: const pw.BoxDecoration(
-                border: pw.Border(left: pw.BorderSide(color: PdfColors.grey, width: 2)),
-              ),
-              padding: const pw.EdgeInsets.only(left: 10),
-              child: pw.Text(
-                line.substring(2),
-                style: pw.TextStyle(
-                  fontStyle: pw.FontStyle.italic,
-                  color: PdfColors.grey700,
-                ),
-              ),
-            ),
-          ),
-        );
-      } else {
-        if (line.trim().isNotEmpty) {
-          widgets.add(pw.Paragraph(text: line));
-        } else {
-          widgets.add(pw.SizedBox(height: 5));
-        }
-      }
-    }
 
     pdfDoc.addPage(
       pw.MultiPage(
@@ -1211,15 +1128,28 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         ? 'Notiz'
         : _titleController.text.trim();
 
-    // Druckt ein unformatiertes Textdokument (Quellcode)
+    // Druckt ein unformatiertes Textdokument (Quellcode) mit Unicode-Font
     await Printing.layoutPdf(
       name: '$title (Quellcode)',
       onLayout: (PdfPageFormat format) async {
-        final doc = pw.Document();
+        final fonts = await PdfExportHelper.loadFonts();
+        final doc = pw.Document(theme: fonts.theme);
+        final cleanSource = PdfExportHelper.sanitizeText(
+          _textController.text,
+          hasUnicodeFont: fonts.hasUnicodeFont,
+        );
         doc.addPage(
           pw.MultiPage(
             pageFormat: format,
-            build: (pw.Context context) => [pw.Text(_textController.text)],
+            build: (pw.Context context) => [
+              pw.Text(
+                cleanSource,
+                style: pw.TextStyle(
+                  font: fonts.monoFont ?? pw.Font.courier(),
+                  fontSize: 10,
+                ),
+              ),
+            ],
           ),
         );
         return doc.save();

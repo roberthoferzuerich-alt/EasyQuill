@@ -1,15 +1,12 @@
-# EasyQuill v1.1.0 🪶
+# EasyQuill v1.1.1 🪶
 
-Neues Funktions-Release von **EasyQuill** – dem modernen, datenschutzfreundlichen Rich-Text- & Markdown-Notizen-Editor von Robert Hofer (Zürich).
+Patch-Release von **EasyQuill** – dem modernen, datenschutzfreundlichen Rich-Text- & Markdown-Notizen-Editor von Robert Hofer (Zürich).
 
-## ✨ Neuerungen in v1.1.0
+## 🛠️ Korrekturen & Verbesserungen in v1.1.1
 
-- 🆕 **Releases & Neuerungen:** Neuer Release-Screen im Menü mit vollständiger Versionshistorie und automatischer Release-Prüfung beim Bauen
-- 🔒 **PIN-Sperre:** Einzelne Notizen sicher per PIN schützen
-- ☑️ **Mehrfachauswahl (Bulk-Select):** Mehrere Notizen gleichzeitig auf der Startseite auswählen und verwalten
-- 💾 **Auto-Save, Vorlagen & Deep-Links:** Automatisches Speichern, wiederverwendbare Notiz-Vorlagen, Deep-Links und direkter Markdown-Import aus der Zwischenablage
-- 🎨 **Farbauswahl auf Karten & im Markdown-Editor:** Hintergrundfarben direkt auf den Kacheln und im Markdown-Editor anpassen
-- 🗑️ **Schneller Papierkorb & kompaktere AppBar:** Direkter Papierkorb-Button auf Notiz-Karten und in den Editor-AppBars bei aufgeräumter Oberfläche
+- 🖨️ **Sauberer PDF- & Druck-Export (Unicode):** Einsatz von **Noto Sans** & **Noto Sans Mono** inkl. automatischem Offline-Fallback, sodass Gedankenstriche (`—`, `–`), Pfeile (`→`) und Sonderzeichen nie mehr als durchgestrichene Kästchen (`▯`) gedruckt werden
+- ✨ **Echtes Markdown-Layout beim Drucken:** Unterstützung für **Fett**, *Kursiv*, `Inline-Code`, Links, eingerückte Unterlisten, Checkboxen, Trennlinien (`---`), Tabellen und Code-Blöcke
+- 📄 **Kein doppelter Titel:** Wenn die Markdown-Notiz mit `# Titel` beginnt, wird die Überschrift im Ausdruck nicht mehr doppelt gedruckt
 
 ## 📲 Installation (Android)
 

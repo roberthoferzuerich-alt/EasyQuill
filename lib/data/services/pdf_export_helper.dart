@@ -1,0 +1,634 @@
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+class PdfFontBundle {
+  final pw.ThemeData? theme;
+  final pw.Font? monoFont;
+  final bool hasUnicodeFont;
+
+  const PdfFontBundle({
+    required this.theme,
+    required this.monoFont,
+    required this.hasUnicodeFont,
+  });
+}
+
+class PdfExportHelper {
+  static PdfFontBundle? _cachedFonts;
+
+  /// Lädt Unicode-fähige Google Fonts (Noto Sans + Noto Sans Mono) für PDF/Druck.
+  /// Fällt offline sauber auf Standard-PDF-Fonts + Zeichenbereinigung zurück.
+  static Future<PdfFontBundle> loadFonts() async {
+    if (_cachedFonts != null) return _cachedFonts!;
+    try {
+      final regular = await PdfGoogleFonts.notoSansRegular();
+      final bold = await PdfGoogleFonts.notoSansBold();
+      final italic = await PdfGoogleFonts.notoSansItalic();
+      final boldItalic = await PdfGoogleFonts.notoSansBoldItalic();
+      final mono = await PdfGoogleFonts.notoSansMonoRegular();
+
+      _cachedFonts = PdfFontBundle(
+        theme: pw.ThemeData.withFont(
+          base: regular,
+          bold: bold,
+          italic: italic,
+          boldItalic: boldItalic,
+        ),
+        monoFont: mono,
+        hasUnicodeFont: true,
+      );
+      return _cachedFonts!;
+    } catch (e) {
+      debugPrint('PdfExportHelper: Unicode-Font Fallback aktiv ($e)');
+      return const PdfFontBundle(
+        theme: null,
+        monoFont: null,
+        hasUnicodeFont: false,
+      );
+    }
+  }
+
+  /// Bereinigt Sonderzeichen, die in PDF-Schriften sonst als ▯ (Kästchen) erscheinen.
+  static String sanitizeText(String input, {required bool hasUnicodeFont}) {
+    var text = input
+        // Unsichtbare Steuer-/Zero-Width-Zeichen entfernen
+        .replaceAll(RegExp(r'[\u200B-\u200D\uFEFF\uFE0E\uFE0F]'), '')
+        // Häufige Emojis / Symbole durch sauberen Text ersetzen
+        .replaceAll('✅', '[OK]')
+        .replaceAll('❌', '[X]')
+        .replaceAll('⚠️', '[!]')
+        .replaceAll('⚠', '[!]')
+        .replaceAll('🔒', '[Gesperrt]')
+        .replaceAll('🔓', '')
+        .replaceAll('☐', '[ ]')
+        .replaceAll('☑', '[x]')
+        .replaceAll('✓', '[x]')
+        .replaceAll('✔', '[x]')
+        .replaceAll('✗', '[ ]')
+        .replaceAll('✘', '[ ]');
+
+    // Verbleibende Farbig-Emojis / Piktogramme entfernen (nicht in Noto Sans / Helvetica)
+    text = text.replaceAll(
+      RegExp(
+        r'[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}]',
+        unicode: true,
+      ),
+      '',
+    );
+
+    if (!hasUnicodeFont) {
+      // WinAnsi / Helvetica Fallback: alle typografischen Unicode-Zeichen ersetzen
+      text = text
+          .replaceAll('—', ' - ')
+          .replaceAll('–', '-')
+          .replaceAll('−', '-')
+          .replaceAll('→', '->')
+          .replaceAll('←', '<-')
+          .replaceAll('⇒', '=>')
+          .replaceAll('⇐', '<=')
+          .replaceAll('↔', '<->')
+          .replaceAll('…', '...')
+          .replaceAll('•', '*')
+          .replaceAll('„', '"')
+          .replaceAll('“', '"')
+          .replaceAll('”', '"')
+          .replaceAll('‚', "'")
+          .replaceAll('‘', "'")
+          .replaceAll('’', "'")
+          .replaceAll('€', 'EUR')
+          .replaceAll('\u00A0', ' ');
+
+      // Alles außerhalb von Latin-1 (U+00FF) bereinigen, damit nie ▯ gedruckt wird
+      final buffer = StringBuffer();
+      for (final rune in text.runes) {
+        if (rune <= 0xFF || rune == 0x0A || rune == 0x0D || rune == 0x09) {
+          buffer.writeCharCode(rune);
+        }
+      }
+      text = buffer.toString();
+    }
+
+    return text;
+  }
+
+  static final RegExp _inlineMarkdownRegex = RegExp(
+    r'(\*\*\*(.+?)\*\*\*)'
+    r'|(\*\*(.+?)\*\*)'
+    r'|(__(.+?)__)'
+    r'|(\*(?!\s)(.+?)(?<!\s)\*)'
+    r'|(`([^`]+)`)'
+    r'|(~~(.+?)~~)'
+    r'|(\[([^\]]+)\]\(([^)]+)\))',
+  );
+
+  /// Parst Inline-Markdown (**Fett**, *Kursiv*, `Code`, ~~Durchgestrichen~~, [Links](url))
+  /// in echte PDF-TextSpans.
+  static List<pw.InlineSpan> parseInlineMarkdown(
+    String raw, {
+    pw.TextStyle? baseStyle,
+    pw.Font? monoFont,
+    required bool hasUnicodeFont,
+  }) {
+    final effectiveBase = baseStyle ?? const pw.TextStyle(fontSize: 11);
+    final spans = <pw.InlineSpan>[];
+    var currentIndex = 0;
+
+    for (final match in _inlineMarkdownRegex.allMatches(raw)) {
+      if (match.start > currentIndex) {
+        final plain = sanitizeText(
+          raw.substring(currentIndex, match.start),
+          hasUnicodeFont: hasUnicodeFont,
+        );
+        if (plain.isNotEmpty) {
+          spans.add(pw.TextSpan(text: plain, style: effectiveBase));
+        }
+      }
+
+      if (match.group(2) != null) {
+        // ***bold italic***
+        spans.add(
+          pw.TextSpan(
+            text: sanitizeText(match.group(2)!, hasUnicodeFont: hasUnicodeFont),
+            style: effectiveBase.copyWith(
+              fontWeight: pw.FontWeight.bold,
+              fontStyle: pw.FontStyle.italic,
+            ),
+          ),
+        );
+      } else if (match.group(4) != null || match.group(6) != null) {
+        // **bold** or __bold__
+        final content = match.group(4) ?? match.group(6)!;
+        spans.add(
+          pw.TextSpan(
+            text: sanitizeText(content, hasUnicodeFont: hasUnicodeFont),
+            style: effectiveBase.copyWith(fontWeight: pw.FontWeight.bold),
+          ),
+        );
+      } else if (match.group(8) != null) {
+        // *italic*
+        spans.add(
+          pw.TextSpan(
+            text: sanitizeText(match.group(8)!, hasUnicodeFont: hasUnicodeFont),
+            style: effectiveBase.copyWith(fontStyle: pw.FontStyle.italic),
+          ),
+        );
+      } else if (match.group(10) != null) {
+        // `code`
+        spans.add(
+          pw.TextSpan(
+            text: sanitizeText(match.group(10)!, hasUnicodeFont: hasUnicodeFont),
+            style: effectiveBase.copyWith(
+              font: monoFont ?? pw.Font.courier(),
+              fontSize: (effectiveBase.fontSize ?? 11) - 0.5,
+              background: const pw.BoxDecoration(color: PdfColors.grey200),
+            ),
+          ),
+        );
+      } else if (match.group(12) != null) {
+        // ~~strikethrough~~
+        spans.add(
+          pw.TextSpan(
+            text: sanitizeText(match.group(12)!, hasUnicodeFont: hasUnicodeFont),
+            style: effectiveBase.copyWith(
+              decoration: pw.TextDecoration.lineThrough,
+            ),
+          ),
+        );
+      } else if (match.group(14) != null) {
+        // [label](url)
+        spans.add(
+          pw.TextSpan(
+            text: sanitizeText(match.group(14)!, hasUnicodeFont: hasUnicodeFont),
+            style: effectiveBase.copyWith(
+              color: PdfColors.blue800,
+              decoration: pw.TextDecoration.underline,
+            ),
+          ),
+        );
+      }
+
+      currentIndex = match.end;
+    }
+
+    if (currentIndex < raw.length) {
+      final tail = sanitizeText(
+        raw.substring(currentIndex),
+        hasUnicodeFont: hasUnicodeFont,
+      );
+      if (tail.isNotEmpty) {
+        spans.add(pw.TextSpan(text: tail, style: effectiveBase));
+      }
+    }
+
+    if (spans.isEmpty) {
+      spans.add(
+        pw.TextSpan(
+          text: sanitizeText(raw, hasUnicodeFont: hasUnicodeFont),
+          style: effectiveBase,
+        ),
+      );
+    }
+
+    return spans;
+  }
+
+  /// Erzeugt sauber formatierte PDF-Widgets aus einem Markdown-Dokument.
+  static Future<List<pw.Widget>> buildMarkdownWidgets({
+    required String title,
+    required String markdownText,
+    required bool hasUnicodeFont,
+    pw.Font? monoFont,
+    Future<pw.ImageProvider?> Function(String source)? fetchImage,
+  }) async {
+    final widgets = <pw.Widget>[];
+    final cleanTitle = sanitizeText(
+      title.trim().isEmpty ? 'Notiz' : title.trim(),
+      hasUnicodeFont: hasUnicodeFont,
+    );
+
+    widgets.add(
+      pw.Header(
+        level: 0,
+        child: pw.Text(
+          cleanTitle,
+          style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+        ),
+      ),
+    );
+    widgets.add(pw.SizedBox(height: 6));
+
+    final lines = markdownText.replaceAll('\r\n', '\n').split('\n');
+    final imgRegex = RegExp(r'!\[.*?\]\((.*?)\)');
+    final headingRegex = RegExp(r'^(#{1,4})\s+(.*)$');
+    final bulletRegex = RegExp(r'^(\s*)[-*+]\s+(.*)$');
+    final numberedRegex = RegExp(r'^(\s*)(\d+)\.\s+(.*)$');
+    final hrRegex = RegExp(r'^\s*([-*_])\s*\1\s*\1[\s\-*_]*$');
+
+    var skippedDuplicateH1 = false;
+    var i = 0;
+
+    while (i < lines.length) {
+      final line = lines[i];
+      final trimmed = line.trim();
+
+      // Fenced Code-Block ```
+      if (trimmed.startsWith('```')) {
+        final codeLines = <String>[];
+        i++;
+        while (i < lines.length && !lines[i].trim().startsWith('```')) {
+          codeLines.add(
+            sanitizeText(lines[i], hasUnicodeFont: hasUnicodeFont),
+          );
+          i++;
+        }
+        if (i < lines.length) i++; // Schließendes ``` überspringen
+        widgets.add(
+          pw.Container(
+            width: double.infinity,
+            margin: const pw.EdgeInsets.symmetric(vertical: 6),
+            padding: const pw.EdgeInsets.all(10),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.grey100,
+              borderRadius: pw.BorderRadius.circular(4),
+              border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+            ),
+            child: pw.Text(
+              codeLines.join('\n'),
+              style: pw.TextStyle(
+                font: monoFont ?? pw.Font.courier(),
+                fontSize: 9.5,
+              ),
+            ),
+          ),
+        );
+        continue;
+      }
+
+      // Markdown-Tabelle
+      if (trimmed.startsWith('|') &&
+          i + 1 < lines.length &&
+          RegExp(r'^\s*\|[\s:\-|]+\|\s*$').hasMatch(lines[i + 1])) {
+        final tableRows = <List<String>>[];
+        List<String> splitRow(String r) {
+          var s = r.trim();
+          if (s.startsWith('|')) s = s.substring(1);
+          if (s.endsWith('|')) s = s.substring(0, s.length - 1);
+          return s.split('|').map((c) => c.trim()).toList();
+        }
+
+        final headers = splitRow(line);
+        i += 2; // Header + Separator überspringen
+        while (i < lines.length && lines[i].trim().startsWith('|')) {
+          tableRows.add(splitRow(lines[i]));
+          i++;
+        }
+
+        final colCount = headers.length;
+        widgets.add(
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 6),
+            child: pw.Table(
+              border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                  children: headers
+                      .map(
+                        (h) => pw.Padding(
+                          padding: const pw.EdgeInsets.all(5),
+                          child: pw.RichText(
+                            text: pw.TextSpan(
+                              children: parseInlineMarkdown(
+                                h,
+                                baseStyle: pw.TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: pw.FontWeight.bold,
+                                ),
+                                monoFont: monoFont,
+                                hasUnicodeFont: hasUnicodeFont,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                ...tableRows.map(
+                  (row) => pw.TableRow(
+                    children: List.generate(colCount, (c) {
+                      final cell = c < row.length ? row[c] : '';
+                      return pw.Padding(
+                        padding: const pw.EdgeInsets.all(5),
+                        child: pw.RichText(
+                          text: pw.TextSpan(
+                            children: parseInlineMarkdown(
+                              cell,
+                              baseStyle: const pw.TextStyle(fontSize: 10),
+                              monoFont: monoFont,
+                              hasUnicodeFont: hasUnicodeFont,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        continue;
+      }
+
+      // Bild ![alt](src)
+      final imgMatch = imgRegex.firstMatch(line);
+      if (imgMatch != null && fetchImage != null) {
+        final imageSource = imgMatch.group(1);
+        if (imageSource != null && imageSource.isNotEmpty) {
+          final pdfImage = await fetchImage(imageSource);
+          if (pdfImage != null) {
+            widgets.add(
+              pw.Container(
+                alignment: pw.Alignment.center,
+                margin: const pw.EdgeInsets.symmetric(vertical: 8),
+                child: pw.Image(pdfImage, height: 280),
+              ),
+            );
+          }
+        }
+        i++;
+        continue;
+      }
+
+      // Trennlinie --- / *** / ___
+      if (hrRegex.hasMatch(line)) {
+        widgets.add(
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 6),
+            child: pw.Divider(color: PdfColors.grey400, thickness: 0.7),
+          ),
+        );
+        i++;
+        continue;
+      }
+
+      // Überschriften # bis ####
+      final headingMatch = headingRegex.firstMatch(trimmed);
+      if (headingMatch != null) {
+        final level = headingMatch.group(1)!.length;
+        final headingText = headingMatch.group(2)!.trim();
+        final cleanHeading = sanitizeText(
+          headingText,
+          hasUnicodeFont: hasUnicodeFont,
+        );
+
+        // Doppelten Titel am Dokumentanfang vermeiden
+        if (!skippedDuplicateH1 &&
+            level == 1 &&
+            widgets.length <= 2 &&
+            cleanHeading.toLowerCase() == cleanTitle.toLowerCase()) {
+          skippedDuplicateH1 = true;
+          i++;
+          continue;
+        }
+
+        final fontSize = switch (level) {
+          1 => 18.0,
+          2 => 15.5,
+          3 => 13.5,
+          _ => 12.0,
+        };
+        widgets.add(
+          pw.Padding(
+            padding: pw.EdgeInsets.only(top: level == 1 ? 10 : 8, bottom: 4),
+            child: pw.RichText(
+              text: pw.TextSpan(
+                children: parseInlineMarkdown(
+                  headingText,
+                  baseStyle: pw.TextStyle(
+                    fontSize: fontSize,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                  monoFont: monoFont,
+                  hasUnicodeFont: hasUnicodeFont,
+                ),
+              ),
+            ),
+          ),
+        );
+        i++;
+        continue;
+      }
+
+      // Zitatblock >
+      if (trimmed.startsWith('> ')) {
+        widgets.add(
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(left: 8, top: 3, bottom: 3),
+            child: pw.Container(
+              decoration: const pw.BoxDecoration(
+                border: pw.Border(
+                  left: pw.BorderSide(color: PdfColors.grey500, width: 2.5),
+                ),
+              ),
+              padding: const pw.EdgeInsets.only(left: 10, top: 2, bottom: 2),
+              child: pw.RichText(
+                text: pw.TextSpan(
+                  children: parseInlineMarkdown(
+                    trimmed.substring(2),
+                    baseStyle: pw.TextStyle(
+                      fontSize: 10.5,
+                      fontStyle: pw.FontStyle.italic,
+                      color: PdfColors.grey700,
+                    ),
+                    monoFont: monoFont,
+                    hasUnicodeFont: hasUnicodeFont,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        i++;
+        continue;
+      }
+
+      // Aufzählungslisten (inkl. eingerückter Unterpunkte & Checkboxen)
+      final bulletMatch = bulletRegex.firstMatch(line);
+      if (bulletMatch != null) {
+        final indentSpaces = bulletMatch.group(1)!.length;
+        final indentLevel = (indentSpaces ~/ 2).clamp(0, 4);
+        var itemText = bulletMatch.group(2)!;
+        String marker = hasUnicodeFont ? '•' : '-';
+
+        if (itemText.startsWith('[ ] ')) {
+          marker = '[ ]';
+          itemText = itemText.substring(4);
+        } else if (itemText.startsWith('[x] ') || itemText.startsWith('[X] ')) {
+          marker = '[x]';
+          itemText = itemText.substring(4);
+        }
+
+        widgets.add(
+          pw.Padding(
+            padding: pw.EdgeInsets.only(
+              left: 8.0 + indentLevel * 14.0,
+              top: 2,
+              bottom: 2,
+            ),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.SizedBox(
+                  width: marker.length > 1 ? 22 : 12,
+                  child: pw.Text(
+                    marker,
+                    style: pw.TextStyle(
+                      fontSize: 11,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ),
+                pw.Expanded(
+                  child: pw.RichText(
+                    text: pw.TextSpan(
+                      children: parseInlineMarkdown(
+                        itemText,
+                        baseStyle: const pw.TextStyle(
+                          fontSize: 11,
+                          lineSpacing: 2,
+                        ),
+                        monoFont: monoFont,
+                        hasUnicodeFont: hasUnicodeFont,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        i++;
+        continue;
+      }
+
+      // Nummerierte Listen (inkl. Einrückung)
+      final numMatch = numberedRegex.firstMatch(line);
+      if (numMatch != null) {
+        final indentSpaces = numMatch.group(1)!.length;
+        final indentLevel = (indentSpaces ~/ 2).clamp(0, 4);
+        final numberLabel = '${numMatch.group(2)!}.';
+        final itemText = numMatch.group(3)!;
+
+        widgets.add(
+          pw.Padding(
+            padding: pw.EdgeInsets.only(
+              left: 6.0 + indentLevel * 14.0,
+              top: 2,
+              bottom: 2,
+            ),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.SizedBox(
+                  width: 20,
+                  child: pw.Text(
+                    numberLabel,
+                    style: pw.TextStyle(
+                      fontSize: 11,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ),
+                pw.Expanded(
+                  child: pw.RichText(
+                    text: pw.TextSpan(
+                      children: parseInlineMarkdown(
+                        itemText,
+                        baseStyle: const pw.TextStyle(
+                          fontSize: 11,
+                          lineSpacing: 2,
+                        ),
+                        monoFont: monoFont,
+                        hasUnicodeFont: hasUnicodeFont,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        i++;
+        continue;
+      }
+
+      // Normaler Absatz oder Leerzeile
+      if (trimmed.isNotEmpty) {
+        widgets.add(
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 4),
+            child: pw.RichText(
+              text: pw.TextSpan(
+                children: parseInlineMarkdown(
+                  trimmed,
+                  baseStyle: const pw.TextStyle(fontSize: 11, lineSpacing: 2),
+                  monoFont: monoFont,
+                  hasUnicodeFont: hasUnicodeFont,
+                ),
+              ),
+            ),
+          ),
+        );
+      } else {
+        widgets.add(pw.SizedBox(height: 5));
+      }
+
+      i++;
+    }
+
+    return widgets;
+  }
+}

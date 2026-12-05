@@ -29,11 +29,17 @@ void main() {
   testWidgets('ReleaseScreen renders releases and current version', (
     WidgetTester tester,
   ) async {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final appVersion = RegExp(
+      r'^version:\s*(\d+\.\d+\.\d+)',
+      multiLine: true,
+    ).firstMatch(pubspec)!.group(1)!;
+
     await tester.pumpWidget(const MaterialApp(home: ReleaseScreen()));
     await tester.pumpAndSettle();
 
     expect(find.text('Releases & Neuerungen'), findsOneWidget);
     expect(find.text('Aktuell'), findsOneWidget);
-    expect(find.text('v1.1.0'), findsOneWidget);
+    expect(find.text('v$appVersion'), findsOneWidget);
   });
 }

@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.1.1",
+    "date": "2026-12-05",
+    "title": "Sauberer PDF- & Druck-Export ohne Sonderzeichen",
+    "summary": "Patch-Release mit Unicode-Schriftarten (Noto Sans) für PDF & Druck, echtem Markdown-Formatting auf Papier und automatischer Zeichenbereinigung ohne Kästchen.",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "Unicode-Schriftarten (Noto Sans & Noto Sans Mono) + Offline-Zeichenbereinigung für PDF & Druck, damit Zeichen wie —, – und → nie mehr als Kästchen erscheinen"
+      },
+      {
+        "type": "improvement",
+        "text": "Vollständiges Markdown-Rendering im PDF-/Druck-Export (**Fett**, *Kursiv*, `Code`, Links, eingerückte Unterlisten, Checkboxen, Trennlinien, Tabellen & Code-Blöcke)"
+      },
+      {
+        "type": "fix",
+        "text": "Doppelte Titelzeile am Dokumentanfang beim Markdown-Druck entfernt"
+      }
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-01",
     "title": "PIN-Sperre, Vorlagen, Farbauswahl & Release-Screen",
