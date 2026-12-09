@@ -1,13 +1,12 @@
-# EasyQuill v1.2.0 🪶
+# EasyQuill v1.2.1 🪶
 
-Neues Funktions-Release von **EasyQuill** mit integrierter **Markdown-Fehlerengine** für fehlerfreies Schreiben.
+Update von **EasyQuill** mit neuem, integriertem **Benutzerhandbuch** direkt in der App.
 
-## ✨ Neuerungen in v1.2.0
+## ✨ Neuerungen in v1.2.1
 
-- 🔍 **Markdown-Fehlerengine (13 Prüfregeln):** Erkennt in Echtzeit fehlerhafte Überschriften, kaputte Links, nicht geschlossene Code-Blöcke, unvollständige Tabellen, fehlende Listen-/Zitat-Leerzeichen und offene Formatierungen (`**`, `` ` ``, `~~`).
-- 🎨 **Farbliche Hervorhebung direkt im Editor:** Fehler (Rot), Warnungen (Orange) und Hinweise (Blau) werden direkt im Quelltext per Wellenlinie und Hintergrund-Tönung sichtbar markiert.
-- ✅ **1-Klick-Korrektur & Rückgängig:** Korrekturvorschläge lassen sich einzeln oder komplett („Alle korrigieren“) annehmen – jederzeit mit **Rückgängig**-Option.
-- 💡 **Ausführliche Erklärungen auf Wunsch:** Jede Meldung bietet eine aufklappbare Erklärung mit konkretem **Vorher / Nachher**-Beispiel.
+- 📖 **Benutzerhandbuch im Menü:** Ausführliche Anleitung zu allen Funktionen von EasyQuill (Rich-Text, Markdown-Editor, Markdown-Fehlerengine, Organisation, PIN-Sperre, Erinnerungen, Export und Backups).
+- 🔍 **Kapitel-Navigation & Suche:** Schnelles Filtern nach Einzelkapiteln sowie integrierte Suche direkt im Benutzerhandbuch.
+- 🌐 **Direkte Web-Route (`#/manual`):** Das Benutzerhandbuch lässt sich in der WebApp auch direkt über einen Link öffnen.
 
 ## 📲 Installation (Android)
 

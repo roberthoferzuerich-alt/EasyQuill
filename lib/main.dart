@@ -5,6 +5,7 @@ import 'data/services/notification_service.dart';
 import 'data/services/pin_lock_service.dart';
 import 'features/editor/screens/editor_screen.dart';
 import 'features/editor/screens/markdown_editor_screen.dart';
+import 'features/help/screens/user_manual_screen.dart';
 import 'features/home/screens/home_screen.dart';
 import 'features/releases/screens/release_screen.dart';
 
@@ -131,11 +132,16 @@ class EasyQuillApp extends StatelessWidget {
               supportedLocales: const [Locale('de', 'DE'), Locale('en', 'US')],
               onGenerateInitialRoutes: (String initialRoute) {
                 final normalized = initialRoute.toLowerCase();
+                final viewParam = Uri.base.queryParameters['view']
+                    ?.toLowerCase();
                 final isReleases =
                     normalized == '/releases' ||
                     normalized.startsWith('/releases?') ||
-                    Uri.base.queryParameters['view']?.toLowerCase() ==
-                        'releases';
+                    viewParam == 'releases';
+                final isManual =
+                    normalized == '/manual' ||
+                    normalized.startsWith('/manual?') ||
+                    viewParam == 'manual';
                 if (isReleases) {
                   return [
                     MaterialPageRoute(
@@ -145,6 +151,18 @@ class EasyQuillApp extends StatelessWidget {
                     MaterialPageRoute(
                       settings: const RouteSettings(name: '/releases'),
                       builder: (_) => const ReleaseScreen(),
+                    ),
+                  ];
+                }
+                if (isManual) {
+                  return [
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: '/'),
+                      builder: (_) => const HomeScreen(),
+                    ),
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: '/manual'),
+                      builder: (_) => const UserManualScreen(),
                     ),
                   ];
                 }
@@ -161,6 +179,12 @@ class EasyQuillApp extends StatelessWidget {
                   return MaterialPageRoute(
                     settings: settings,
                     builder: (_) => const ReleaseScreen(),
+                  );
+                }
+                if (name == '/manual' || name.startsWith('/manual?')) {
+                  return MaterialPageRoute(
+                    settings: settings,
+                    builder: (_) => const UserManualScreen(),
                   );
                 }
                 return MaterialPageRoute(

@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.2.1",
+    "date": "2026-12-09",
+    "title": "Integriertes Benutzerhandbuch mit Suche & Kapitel-Navigation",
+    "summary": "Neues, ausführliches Benutzerhandbuch direkt im Hauptmenü sowie per direkter Web-Route #/manual erreichbar.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Ausführliches EasyQuill Benutzerhandbuch zu allen Funktionen inkl. Rich-Text, Markdown-Fehlerengine, PIN-Sperre, Erinnerungen und Backups"
+      },
+      {
+        "type": "feature",
+        "text": "Neuer Menüpunkt „Benutzerhandbuch“ im Drawer mit Kapitel-Filterleiste und Volltextsuche"
+      },
+      {
+        "type": "improvement",
+        "text": "Direkte Web-Route #/manual (und ?view=manual) zur direkten Verlinkung aus dem Portfolio"
+      }
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-09",
     "title": "Markdown-Fehlerengine mit Live-Hervorhebung & Erklärungen",
