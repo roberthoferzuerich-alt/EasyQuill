@@ -13,7 +13,9 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
+import '../services/markdown_lint_engine.dart';
 import '../widgets/image_crop_dialog.dart';
+import '../widgets/markdown_lint_panel.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/pdf_export_helper.dart';
@@ -32,14 +34,18 @@ class MarkdownEditorScreen extends StatefulWidget {
 
 class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   final DatabaseService _databaseService = DatabaseService();
-  late TextEditingController _textController;
+  late _MarkdownSyntaxController _textController;
   late TextEditingController _titleController;
+  final FocusNode _editorFocusNode = FocusNode();
   ViewMode _currentMode = ViewMode.split;
   DateTime? _reminderAt;
   bool _movedToTrash = false;
   Timer? _autoSaveTimer;
   bool _isSaving = false;
   bool _justSaved = false;
+  List<MarkdownIssue> _lintIssues = const [];
+  MarkdownIssue? _selectedLintIssue;
+  bool _showLintPanel = false;
 
   @override
   void initState() {
@@ -47,12 +53,31 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _textController = _MarkdownSyntaxController(text: widget.note.markdownText);
     _titleController = TextEditingController(text: widget.note.title);
     _reminderAt = widget.note.reminderAt;
+    _runMarkdownLint();
     _titleController.addListener(_onContentChanged);
     _textController.addListener(_onContentChanged);
   }
 
+  void _runMarkdownLint() {
+    final issues = MarkdownLintEngine.analyze(_textController.text);
+    _lintIssues = issues;
+    _textController.issues = issues;
+    if (_selectedLintIssue != null) {
+      final stillExists = issues.any(
+        (i) =>
+            i.ruleId == _selectedLintIssue!.ruleId &&
+            i.lineNumber == _selectedLintIssue!.lineNumber,
+      );
+      if (!stillExists) {
+        _selectedLintIssue = null;
+        _textController.selectedIssue = null;
+      }
+    }
+  }
+
   void _onContentChanged() {
     if (_movedToTrash) return;
+    _runMarkdownLint();
     if (mounted) {
       setState(() {
         _justSaved = false;
@@ -64,11 +89,98 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     });
   }
 
+  void _selectLintIssue(MarkdownIssue issue) {
+    final textLen = _textController.text.length;
+    final start = issue.startOffset.clamp(0, textLen);
+    final end = issue.endOffset.clamp(start, textLen);
+    setState(() {
+      if (_currentMode == ViewMode.preview) {
+        _currentMode = ViewMode.split;
+      }
+      _selectedLintIssue = issue;
+      _textController.selectedIssue = issue;
+    });
+    _editorFocusNode.requestFocus();
+    _textController.selection = TextSelection(
+      baseOffset: start,
+      extentOffset: end,
+    );
+  }
+
+  void _acceptLintFix(MarkdownIssue issue) {
+    final previousText = _textController.text;
+    final fixedText = MarkdownLintEngine.applyFix(previousText, issue);
+    if (fixedText == previousText) return;
+
+    final cursorOffset = issue.startOffset.clamp(0, fixedText.length);
+    _textController.value = TextEditingValue(
+      text: fixedText,
+      selection: TextSelection.collapsed(offset: cursorOffset),
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Korrigiert: ${issue.title}'),
+          action: SnackBarAction(
+            label: 'Rückgängig',
+            onPressed: () {
+              _textController.value = TextEditingValue(
+                text: previousText,
+                selection: TextSelection.collapsed(
+                  offset: cursorOffset.clamp(0, previousText.length),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
+  }
+
+  void _acceptAllLintFixes() {
+    final previousText = _textController.text;
+    final fixedText = MarkdownLintEngine.applyAllFixes(previousText);
+    if (fixedText == previousText) return;
+
+    _textController.value = TextEditingValue(
+      text: fixedText,
+      selection: TextSelection.collapsed(
+        offset: _textController.selection.baseOffset.clamp(0, fixedText.length),
+      ),
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Alle Markdown-Korrekturen angewendet.'),
+          action: SnackBarAction(
+            label: 'Rückgängig',
+            onPressed: () {
+              _textController.value = TextEditingValue(
+                text: previousText,
+                selection: TextSelection.collapsed(
+                  offset: _textController.selection.baseOffset.clamp(
+                    0,
+                    previousText.length,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _autoSaveTimer?.cancel();
     _titleController.removeListener(_onContentChanged);
     _textController.removeListener(_onContentChanged);
+    _editorFocusNode.dispose();
     _textController.dispose();
     _titleController.dispose();
     super.dispose();
@@ -280,9 +392,31 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   case 'insert_image':
                     _pickAndInsertImage();
                     break;
+                  case 'toggle_lint':
+                    setState(() => _showLintPanel = !_showLintPanel);
+                    break;
                 }
               },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(
+                  value: 'toggle_lint',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.fact_check_outlined,
+                        size: 20,
+                        color: _lintIssues.isEmpty ? Colors.green : Colors.orange,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _showLintPanel
+                            ? 'Markdown-Prüfung ausblenden'
+                            : 'Markdown prüfen (${_lintIssues.length})',
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
                 const PopupMenuItem<String>(
                   value: 'export_html',
                   child: Text('Export als HTML'),
@@ -324,6 +458,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8, right: 4),
+                        child: _buildLintToggleChip(),
+                      ),
                       IconButton(
                         tooltip: 'Fett',
                         icon: Icon(Icons.format_bold, color: textColor),
@@ -423,6 +561,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                       Expanded(
                         child: TextField(
                           controller: _textController,
+                          focusNode: _editorFocusNode,
                           maxLines: null,
                           expands: true,
                           style: TextStyle(
@@ -553,8 +692,87 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                 ),
               ),
             ),
+            if (_showLintPanel)
+              MarkdownLintPanel(
+                issues: _lintIssues,
+                selectedIssue: _selectedLintIssue,
+                onSelectIssue: _selectLintIssue,
+                onAcceptFix: _acceptLintFix,
+                onAcceptAllFixes: _acceptAllLintFixes,
+                onClose: () => setState(() {
+                  _showLintPanel = false;
+                  _selectedLintIssue = null;
+                  _textController.selectedIssue = null;
+                }),
+              ),
             _buildMarkdownStatusBar(textColor),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLintToggleChip() {
+    final hasError = _lintIssues.any(
+      (i) => i.severity == MarkdownIssueSeverity.error,
+    );
+    final hasWarning = _lintIssues.any(
+      (i) => i.severity == MarkdownIssueSeverity.warning,
+    );
+    final Color chipColor;
+    final IconData chipIcon;
+    if (_lintIssues.isEmpty) {
+      chipColor = Colors.green.shade600;
+      chipIcon = Icons.check_circle_outline;
+    } else if (hasError) {
+      chipColor = Colors.red.shade600;
+      chipIcon = Icons.error_outline;
+    } else if (hasWarning) {
+      chipColor = Colors.orange.shade700;
+      chipIcon = Icons.warning_amber_rounded;
+    } else {
+      chipColor = Colors.blue.shade600;
+      chipIcon = Icons.info_outline;
+    }
+
+    return Tooltip(
+      message: _lintIssues.isEmpty
+          ? 'Markdown-Prüfung: Keine Fehler'
+          : 'Markdown-Prüfung: ${_lintIssues.length} Meldung(en) anzeigen',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => setState(() => _showLintPanel = !_showLintPanel),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: _showLintPanel
+                ? chipColor
+                : chipColor.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: chipColor.withValues(alpha: 0.6),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                chipIcon,
+                size: 16,
+                color: _showLintPanel ? Colors.white : chipColor,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                _lintIssues.isEmpty ? 'OK' : '${_lintIssues.length}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _showLintPanel ? Colors.white : chipColor,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1217,9 +1435,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   }
 }
 
-// --- SYNTAX HIGHLIGHTING CONTROLLER ---
+// --- SYNTAX HIGHLIGHTING & FEHLER-MARKIERUNG CONTROLLER ---
 class _MarkdownSyntaxController extends TextEditingController {
   _MarkdownSyntaxController({super.text});
+
+  List<MarkdownIssue> issues = const [];
+  MarkdownIssue? selectedIssue;
 
   @override
   TextSpan buildTextSpan({
@@ -1227,69 +1448,123 @@ class _MarkdownSyntaxController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    List<TextSpan> children = [];
-    // Regex-Muster für Überschriften, Fett, Kursiv, Durchgestrichen, Code, Links, Zitate
+    final baseStyle = style ?? const TextStyle();
+    if (text.isEmpty) {
+      return TextSpan(style: baseStyle, text: '');
+    }
+
+    // 1. Basis-Syntax-Spans berechnen
+    final syntaxRanges = <({int start, int end, TextStyle style})>[];
     final pattern = RegExp(
       r'(^#+ .+$)|(\*\*.*?\*\*)|(\*.*?\*)|(~~.*?~~)|(`.*?`)|(\[.*?\]\(.*?\))|(^> .+$)',
       multiLine: true,
     );
 
-    text.splitMapJoin(
-      pattern,
-      onMatch: (Match match) {
-        TextStyle matchStyle = style ?? const TextStyle();
-        if (match[1] != null) {
-          // Überschrift
-          matchStyle = matchStyle.copyWith(
-            color: Colors.blueAccent,
-            fontWeight: FontWeight.bold,
-          );
-        } else if (match[2] != null) {
-          // Fett
-          matchStyle = matchStyle.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Colors.orangeAccent,
-          );
-        } else if (match[3] != null) {
-          // Kursiv
-          matchStyle = matchStyle.copyWith(
-            fontStyle: FontStyle.italic,
-            color: Colors.greenAccent,
-          );
-        } else if (match[4] != null) {
-          // Durchgestrichen
-          matchStyle = matchStyle.copyWith(
-            decoration: TextDecoration.lineThrough,
-            color: Colors.grey,
-          );
-        } else if (match[5] != null) {
-          // Code
-          matchStyle = matchStyle.copyWith(
-            fontFamily: 'monospace',
-            color: Colors.redAccent,
-            backgroundColor: Colors.grey.withValues(alpha: 0.2),
-          );
-        } else if (match[6] != null) {
-          // Link
-          matchStyle = matchStyle.copyWith(
-            color: Colors.lightBlue,
-            decoration: TextDecoration.underline,
-          );
-        } else if (match[7] != null) {
-          // Zitatblock
-          matchStyle = matchStyle.copyWith(
-            color: Colors.teal,
-            fontStyle: FontStyle.italic,
-          );
+    for (final match in pattern.allMatches(text)) {
+      TextStyle matchStyle = baseStyle;
+      if (match[1] != null) {
+        matchStyle = matchStyle.copyWith(
+          color: Colors.blueAccent,
+          fontWeight: FontWeight.bold,
+        );
+      } else if (match[2] != null) {
+        matchStyle = matchStyle.copyWith(
+          fontWeight: FontWeight.bold,
+          color: Colors.orangeAccent,
+        );
+      } else if (match[3] != null) {
+        matchStyle = matchStyle.copyWith(
+          fontStyle: FontStyle.italic,
+          color: Colors.greenAccent,
+        );
+      } else if (match[4] != null) {
+        matchStyle = matchStyle.copyWith(
+          decoration: TextDecoration.lineThrough,
+          color: Colors.grey,
+        );
+      } else if (match[5] != null) {
+        matchStyle = matchStyle.copyWith(
+          fontFamily: 'monospace',
+          color: Colors.redAccent,
+          backgroundColor: Colors.grey.withValues(alpha: 0.2),
+        );
+      } else if (match[6] != null) {
+        matchStyle = matchStyle.copyWith(
+          color: Colors.lightBlue,
+          decoration: TextDecoration.underline,
+        );
+      } else if (match[7] != null) {
+        matchStyle = matchStyle.copyWith(
+          color: Colors.teal,
+          fontStyle: FontStyle.italic,
+        );
+      }
+      syntaxRanges.add((start: match.start, end: match.end, style: matchStyle));
+    }
+
+    // 2. Alle Grenzen (Syntax + erkannte Markdown-Fehler) sammeln
+    final boundaries = <int>{0, text.length};
+    for (final r in syntaxRanges) {
+      boundaries.add(r.start.clamp(0, text.length));
+      boundaries.add(r.end.clamp(0, text.length));
+    }
+    for (final issue in issues) {
+      if (issue.startOffset < issue.endOffset) {
+        boundaries.add(issue.startOffset.clamp(0, text.length));
+        boundaries.add(issue.endOffset.clamp(0, text.length));
+      }
+    }
+
+    final sortedBounds = boundaries.toList()..sort();
+    final children = <TextSpan>[];
+
+    for (var i = 0; i < sortedBounds.length - 1; i++) {
+      final segStart = sortedBounds[i];
+      final segEnd = sortedBounds[i + 1];
+      if (segStart >= segEnd) continue;
+
+      TextStyle segStyle = baseStyle;
+      for (final r in syntaxRanges) {
+        if (r.start <= segStart && r.end >= segEnd) {
+          segStyle = r.style;
+          break;
         }
-        children.add(TextSpan(text: match[0], style: matchStyle));
-        return '';
-      },
-      onNonMatch: (String text) {
-        children.add(TextSpan(text: text, style: style));
-        return '';
-      },
-    );
-    return TextSpan(style: style, children: children);
+      }
+
+      // Stärkstes Issue für diesen Bereich bestimmen (error > warning > info)
+      MarkdownIssue? activeIssue;
+      bool isSelected = false;
+      for (final issue in issues) {
+        if (issue.startOffset <= segStart && issue.endOffset >= segEnd) {
+          if (selectedIssue != null &&
+              issue.ruleId == selectedIssue!.ruleId &&
+              issue.lineNumber == selectedIssue!.lineNumber &&
+              issue.startOffset == selectedIssue!.startOffset) {
+            isSelected = true;
+          }
+          if (activeIssue == null ||
+              issue.severity.index < activeIssue.severity.index) {
+            activeIssue = issue;
+          }
+        }
+      }
+
+      if (activeIssue != null) {
+        final sevColor = MarkdownLintPanel.severityColor(activeIssue.severity);
+        segStyle = segStyle.copyWith(
+          backgroundColor: sevColor.withValues(alpha: isSelected ? 0.30 : 0.15),
+          decoration: TextDecoration.underline,
+          decorationStyle: TextDecorationStyle.wavy,
+          decorationColor: sevColor,
+          decorationThickness: isSelected ? 2.4 : 1.8,
+        );
+      }
+
+      children.add(
+        TextSpan(text: text.substring(segStart, segEnd), style: segStyle),
+      );
+    }
+
+    return TextSpan(style: baseStyle, children: children);
   }
 }

@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2026-12-09",
+    "title": "Markdown-Fehlerengine mit Live-Hervorhebung & Erklärungen",
+    "summary": "Der Markdown-Editor erkennt jetzt fehlerhaftes Markdown live, hebt Stellen farblich im Text hervor, schlägt 1-Klick-Korrekturen vor und erklärt auf Wunsch jeden Fehler ausführlich.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Live-Markdown-Fehlerengine (13 Prüfregeln für Überschriften, Links, Code-Blöcke, Tabellen, Listen, Zitate und Inline-Formatierungen)"
+      },
+      {
+        "type": "feature",
+        "text": "Farbliche Hervorhebung erkannter Fehler direkt im Markdown-Quelltext (rote/orange/blaue Wellenlinie und Tönung)"
+      },
+      {
+        "type": "feature",
+        "text": "Interaktive Fehler-View in der Markdown-Toolbar mit Sprung zur Fehlerstelle, 1-Klick-Korrektur, „Alle korrigieren“ und Rückgängig-Funktion"
+      },
+      {
+        "type": "feature",
+        "text": "Ausführliche, aufklappbare Erklärungen pro Fehler inklusive Vorher/Nachher-Beispielen"
+      }
+    ]
+  },
+  {
     "version": "1.1.2",
     "date": "2026-12-05",
     "title": "Bugfix für Standard-Notiz, Plus-Menü & PDF-Pfeile",

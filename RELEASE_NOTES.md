@@ -1,12 +1,13 @@
-# EasyQuill v1.1.2 🪶
+# EasyQuill v1.2.0 🪶
 
-Wichtiges Bugfix-Release von **EasyQuill** – dem modernen, datenschutzfreundlichen Rich-Text- & Markdown-Notizen-Editor von Robert Hofer (Zürich).
+Neues Funktions-Release von **EasyQuill** mit integrierter **Markdown-Fehlerengine** für fehlerfreies Schreiben.
 
-## 🛠️ Korrekturen in v1.1.2
+## ✨ Neuerungen in v1.2.0
 
-- ✍️ **Standard-Notiz (Rich-Text-Editor):** Blockierte Texteingabe behoben (fester `FocusNode` & `ScrollController` sowie isolierte Wortzähler-/Auto-Save-Updates ohne störendes Neuaufbauen beim Tippen)
-- 📱 **Plus-Button-Menü:** Layout-Overflow beim Öffnen des „Neue Notiz erstellen“-Menüs durch scrollbares BottomSheet behoben
-- 🖨️ **PDF- & Web-Druck:** **Noto Sans Symbols** als Fallback-Schrift für Pfeile (`→`, `←`, `⇒`) plus automatischer `->`-Fallback ergänzt
+- 🔍 **Markdown-Fehlerengine (13 Prüfregeln):** Erkennt in Echtzeit fehlerhafte Überschriften, kaputte Links, nicht geschlossene Code-Blöcke, unvollständige Tabellen, fehlende Listen-/Zitat-Leerzeichen und offene Formatierungen (`**`, `` ` ``, `~~`).
+- 🎨 **Farbliche Hervorhebung direkt im Editor:** Fehler (Rot), Warnungen (Orange) und Hinweise (Blau) werden direkt im Quelltext per Wellenlinie und Hintergrund-Tönung sichtbar markiert.
+- ✅ **1-Klick-Korrektur & Rückgängig:** Korrekturvorschläge lassen sich einzeln oder komplett („Alle korrigieren“) annehmen – jederzeit mit **Rückgängig**-Option.
+- 💡 **Ausführliche Erklärungen auf Wunsch:** Jede Meldung bietet eine aufklappbare Erklärung mit konkretem **Vorher / Nachher**-Beispiel.
 
 ## 📲 Installation (Android)
 
