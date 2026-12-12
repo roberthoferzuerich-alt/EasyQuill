@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note_model.dart';
 import 'database_backend.dart';
 import 'database_backend_factory.dart';
+import 'markdown_image_store.dart';
 import 'notification_service.dart';
 
 class DatabaseService {
@@ -164,14 +165,23 @@ class DatabaseService {
 
   // --- DATENBANK-UNABHÄNGIGER JSON EXPORT / IMPORT ---
 
+  static Map<String, dynamic> _noteToPortableJson(NoteModel note) {
+    final map = note.toJson();
+    if (note.isMarkdown && note.markdownText.contains(MarkdownImageStore.schemePrefix)) {
+      map['markdownText'] = MarkdownImageStore.expandReferences(note.markdownText);
+    }
+    return map;
+  }
+
   static Future<String> exportNotesToJson() async {
+    await MarkdownImageStore.initialize();
     final notes = await _backend.getAllNotes();
     final payload = {
       'format': 'easy_quill_backup',
       'version': 1,
       'exportedAt': DateTime.now().toIso8601String(),
       'count': notes.length,
-      'notes': notes.map((n) => n.toJson()).toList(),
+      'notes': notes.map(_noteToPortableJson).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -183,7 +193,7 @@ class DatabaseService {
       'version': 1,
       'exportedAt': DateTime.now().toIso8601String(),
       'count': 1,
-      'notes': [note.toJson()],
+      'notes': [_noteToPortableJson(note)],
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -220,6 +230,11 @@ class DatabaseService {
     for (final note in notes) {
       final copy = NoteModel.fromJson(note.toJson())
         ..id = NoteModel.autoIncrementId;
+      if (copy.isMarkdown && copy.markdownText.contains('data:image/')) {
+        copy.markdownText = await MarkdownImageStore.compactInlineDataUrls(
+          copy.markdownText,
+        );
+      }
       await _backend.saveNote(copy);
     }
     final allNotes = await _backend.getAllNotes();
@@ -235,9 +250,14 @@ class DatabaseService {
     bool replaceExisting = false,
   }) async {
     final parsedNotes = parseNotesFromJson(jsonContent);
-    if (!replaceExisting) {
-      for (final note in parsedNotes) {
+    for (final note in parsedNotes) {
+      if (!replaceExisting) {
         note.id = NoteModel.autoIncrementId;
+      }
+      if (note.isMarkdown && note.markdownText.contains('data:image/')) {
+        note.markdownText = await MarkdownImageStore.compactInlineDataUrls(
+          note.markdownText,
+        );
       }
     }
 

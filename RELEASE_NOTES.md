@@ -1,13 +1,13 @@
-# EasyQuill v1.3.0 🪶
+# EasyQuill v1.3.1 🪶
 
-Neues Funktions- & Bugfix-Release von **EasyQuill** mit bidirektionaler **Android ↔ WebApp Übertragung** und reparierter **Titel-Bearbeitung**.
+Verbesserungs-Release von **EasyQuill** für ein sauberes, schnelles Arbeiten mit **Bildern im Markdown-Editor** (besonders in der WebApp).
 
-## ✨ Neuerungen & Korrekturen in v1.3.0
+## ✨ Verbesserungen in v1.3.1
 
-- 🔄 **Android ↔ WebApp kopieren:** Neuer Menüpunkt zum verlustfreien Übertragen von Beiträgen zwischen Android und WebApp (per JSON-Datei, Teilen oder Zwischenablage in beide Richtungen).
-- ☑️ **Vorschau, Einzelauswahl & Duplikat-Schutz:** Beim Übernehmen siehst du alle enthaltenen Beiträge vorab, kannst gezielt einzelne Einträge auswählen und bereits vorhandene Notizen automatisch überspringen.
-- 📋 **Einzelne Notiz kopieren:** Über das Kontextmenü (*lange gedrückt halten → „Für Android/WebApp kopieren“*) lässt sich jeder Beitrag direkt in die Zwischenablage kopieren.
-- 🛠️ **Titel-Bearbeitung repariert:** Das Titel-Feld im Markdown-Editor liegt jetzt in voller Breite unter der AppBar (kein Zusammendrücken mehr auf schmalen Bildschirmen), und beide Editoren nutzen eigene, stabile FocusNodes ohne störende Rebuilds beim Tippen.
+- 🖼️ **Kurze Bild-Verweise statt Base64-Textwand:** Eingefügte Bilder erscheinen im Markdown-Quelltext jetzt sauber als `![Bild](eqimg://bild_...)` statt als riesiger `data:image/png;base64,...`-Block.
+- ✨ **Automatische Bereinigung bestehender Geschichten:** Bereits vorhandene Base64-Bilder in deinen Markdown-Notizen werden beim Öffnen automatisch in kurze `eqimg://`-Verweise umgewandelt – alle Bilder bleiben erhalten.
+- 📄 **Volle Kompatibilität:** Vorschau, PDF-Export, HTML-Export und der **Android ↔ WebApp**-Transfer lösen `eqimg://`-Bilder automatisch auf.
+- 💾 **5–10× kleinere Web-Bilder:** Zugeschnittene Bilder werden in der WebApp platzsparend als JPEG (Qualität 85) gespeichert.
 
 ## 📲 Installation (Android)
 

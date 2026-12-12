@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/services/database_service.dart';
+import 'data/services/markdown_image_store.dart';
 import 'data/services/notification_service.dart';
 import 'data/services/pin_lock_service.dart';
 import 'features/editor/screens/editor_screen.dart';
@@ -69,8 +70,9 @@ void main() async {
   // da wir asynchron die Datenbank laden, bevor die UI zeichnet.
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Isar Datenbank initialisieren
+  // Isar Datenbank & Markdown-Bildspeicher initialisieren
   await DatabaseService.initialize();
+  await MarkdownImageStore.initialize();
 
   // Lokale Benachrichtigungen für Erinnerungen initialisieren & synchronisieren
   await NotificationService.initialize(onNotificationTap: openNoteById);

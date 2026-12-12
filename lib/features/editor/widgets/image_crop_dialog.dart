@@ -18,6 +18,7 @@ class _ImageProcessRequest {
   final int? targetMaxWebWidth;
   final double scaleFactor;
   final bool isFinalSave;
+  final bool encodeAsJpeg;
 
   const _ImageProcessRequest({
     required this.sourceBytes,
@@ -29,6 +30,7 @@ class _ImageProcessRequest {
     required this.targetMaxWebWidth,
     required this.scaleFactor,
     required this.isFinalSave,
+    this.encodeAsJpeg = false,
   });
 }
 
@@ -102,7 +104,9 @@ _ImageProcessResult? _processImageTask(_ImageProcessRequest req) {
 
   Uint8List resultBytes;
   if (req.isFinalSave) {
-    resultBytes = Uint8List.fromList(img.encodePng(processed));
+    resultBytes = req.encodeAsJpeg
+        ? Uint8List.fromList(img.encodeJpg(processed, quality: 85))
+        : Uint8List.fromList(img.encodePng(processed));
   } else {
     img.Image previewImg = processed;
     if (previewImg.width > 800) {
@@ -328,6 +332,7 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
           targetMaxWebWidth: _targetMaxWebWidth,
           scaleFactor: _scaleFactor,
           isFinalSave: true,
+          encodeAsJpeg: kIsWeb,
         ),
       );
 
@@ -337,7 +342,7 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
 
       String savedTarget;
       if (kIsWeb) {
-        savedTarget = 'data:image/png;base64,${base64Encode(result.bytes)}';
+        savedTarget = 'data:image/jpeg;base64,${base64Encode(result.bytes)}';
       } else {
         final appDir = await getApplicationDocumentsDirectory();
         final fileName = 'cropped_${DateTime.now().millisecondsSinceEpoch}.png';

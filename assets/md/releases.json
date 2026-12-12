@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.3.1",
+    "date": "2026-12-12",
+    "title": "Saubere Bild-Verweise im Markdown-Editor (Web & Android)",
+    "summary": "Eingefügte Bilder erscheinen im Markdown-Quelltext jetzt als kurze, lesbare Verweise (eqimg://...) statt als riesige Base64-Blöcke – inkl. automatischer Bereinigung bestehender Notizen.",
+    "changes": [
+      {
+        "type": "improvement",
+        "text": "Neuer MarkdownImageStore: Bilder werden im Markdown-Editor als kurze Verweise (![Bild](eqimg://bild_...)) statt langer Base64-Textblöcke eingefügt"
+      },
+      {
+        "type": "improvement",
+        "text": "Automatische Bereinigung bereits vorhandener data:image/...-Base64-Strings beim Öffnen einer Markdown-Notiz ohne Bildverlust"
+      },
+      {
+        "type": "improvement",
+        "text": "Eigener Markdown-imageBuilder für flüssige Vorschau, nahtlose Auflösung bei PDF-/HTML-Export und Android ↔ WebApp JSON-Transfer"
+      },
+      {
+        "type": "improvement",
+        "text": "Web-Bilder werden beim Zuschneiden platzsparend als JPEG (Qualität 85) gespeichert (5–10× kleiner)"
+      }
+    ]
+  },
+  {
     "version": "1.3.0",
     "date": "2026-12-12",
     "title": "Android ↔ WebApp Übertragung & reparierte Titel-Bearbeitung",

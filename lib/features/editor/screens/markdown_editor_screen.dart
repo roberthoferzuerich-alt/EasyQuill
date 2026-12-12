@@ -18,6 +18,7 @@ import '../widgets/image_crop_dialog.dart';
 import '../widgets/markdown_lint_panel.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/markdown_image_store.dart';
 import '../../../data/services/pdf_export_helper.dart';
 import '../../../theme/background_pattern_painter.dart';
 
@@ -55,6 +56,24 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _reminderAt = widget.note.reminderAt;
     _runMarkdownLint();
     _textController.addListener(_onBodyChanged);
+    _initImagesAndCompact();
+  }
+
+  Future<void> _initImagesAndCompact() async {
+    await MarkdownImageStore.initialize();
+    final current = _textController.text;
+    if (current.contains('data:image/')) {
+      final compacted = await MarkdownImageStore.compactInlineDataUrls(current);
+      if (mounted && compacted != _textController.text) {
+        _textController.text = compacted;
+        widget.note.markdownText = compacted;
+        _runMarkdownLint();
+        _scheduleAutoSave();
+      }
+    }
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _runMarkdownLint() {
@@ -276,6 +295,19 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         final croppedResult = await ImageCropDialog.show(context, imagePath);
         if (croppedResult != null) {
           imagePath = croppedResult;
+        }
+      }
+
+      // Base64- oder Blob-URLs (v. a. in der WebApp) im MarkdownImageStore ablegen,
+      // damit im Quelltext nur ein kurzer, sauberer Verweis (`eqimg://bild_...`) steht.
+      if (imagePath.startsWith('data:image/')) {
+        imagePath = await MarkdownImageStore.saveDataUrl(imagePath);
+      } else if (imagePath.startsWith('blob:')) {
+        final res = await http.get(Uri.parse(imagePath));
+        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+          final dataUrl =
+              'data:image/jpeg;base64,${base64Encode(res.bodyBytes)}';
+          imagePath = await MarkdownImageStore.saveDataUrl(dataUrl);
         }
       }
 
@@ -607,6 +639,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                         child: Markdown(
                           data: _textController.text,
                           selectable: true,
+                          imageBuilder: _buildMarkdownImage,
                           styleSheet:
                               MarkdownStyleSheet.fromTheme(
                                 Theme.of(context),
@@ -800,21 +833,86 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     );
   }
 
+  Widget _buildMarkdownImage(Uri uri, String? title, String? alt) {
+    final source = uri.toString();
+
+    Widget buildError() => Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.grey.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.broken_image_outlined, size: 18, color: Colors.grey),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              alt?.isNotEmpty == true
+                  ? alt!
+                  : 'Bild konnte nicht geladen werden',
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    Widget imageWidget;
+    if (source.startsWith(MarkdownImageStore.schemePrefix) ||
+        source.startsWith('data:image/')) {
+      final bytes = MarkdownImageStore.resolveBytesSync(source);
+      if (bytes == null) return buildError();
+      imageWidget = Image.memory(
+        bytes,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => buildError(),
+      );
+    } else if (source.startsWith('http://') ||
+        source.startsWith('https://') ||
+        source.startsWith('blob:')) {
+      imageWidget = Image.network(
+        source,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => buildError(),
+      );
+    } else if (!kIsWeb) {
+      final path = uri.scheme == 'file' ? uri.toFilePath() : source;
+      imageWidget = Image.file(
+        File(path),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => buildError(),
+      );
+    } else {
+      return buildError();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: imageWidget,
+      ),
+    );
+  }
+
   void _insertText(String prefix, String suffix) {
     final text = _textController.text;
     final selection = _textController.selection;
-    if (!selection.isValid) return;
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
 
     final newText = text.replaceRange(
-      selection.start,
-      selection.end,
-      '$prefix${text.substring(selection.start, selection.end)}$suffix',
+      start,
+      end,
+      '$prefix${text.substring(start, end)}$suffix',
     );
 
     _textController.value = TextEditingValue(
       text: newText,
       selection: TextSelection.collapsed(
-        offset: selection.start + prefix.length,
+        offset: start + prefix.length,
       ),
     );
     setState(() {});
@@ -1280,10 +1378,13 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
   Future<pw.ImageProvider?> _fetchPdfImage(String source) async {
     try {
-      if (source.startsWith('data:image/')) {
-        final cleanSource = source.contains('base64,') ? source.split('base64,')[1] : source;
-        final bytes = base64.decode(cleanSource);
-        return pw.MemoryImage(bytes);
+      if (source.startsWith(MarkdownImageStore.schemePrefix) ||
+          source.startsWith('data:image/')) {
+        await MarkdownImageStore.initialize();
+        final bytes = MarkdownImageStore.resolveBytesSync(source);
+        if (bytes != null) {
+          return pw.MemoryImage(bytes);
+        }
       } else if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('blob:')) {
         final res = await http.get(Uri.parse(source));
         if (res.statusCode == 200) {
@@ -1400,8 +1501,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   }
 
   Future<void> _exportHtml() async {
-    final htmlContent = md.markdownToHtml(
+    await MarkdownImageStore.initialize();
+    final expandedMarkdown = MarkdownImageStore.expandReferences(
       _textController.text,
+    );
+    final htmlContent = md.markdownToHtml(
+      expandedMarkdown,
       extensionSet: md.ExtensionSet.gitHubFlavored,
     );
 
