@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import '../services/markdown_lint_engine.dart';
+import '../widgets/floating_image_frame.dart';
 import '../widgets/image_crop_dialog.dart';
 import '../widgets/markdown_lint_panel.dart';
 import '../../../data/models/note_model.dart';
@@ -47,6 +48,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   List<MarkdownIssue> _lintIssues = const [];
   MarkdownIssue? _selectedLintIssue;
   bool _showLintPanel = false;
+  String? _floatingImageSource;
 
   @override
   void initState() {
@@ -321,6 +323,105 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
   }
 
+  Future<void> _pickAndStartFloatingFrame() async {
+    try {
+      final picker = ImagePicker();
+      final imgFile = await picker.pickImage(source: ImageSource.gallery);
+      if (imgFile == null) return;
+
+      String imagePath = imgFile.path;
+      if (!kIsWeb) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final fileName =
+            '${DateTime.now().millisecondsSinceEpoch}_${imgFile.path.split(RegExp(r"[\\/]")).last}';
+        final localFile = await File(
+          imgFile.path,
+        ).copy('${appDir.path}/$fileName');
+        imagePath = localFile.path;
+      }
+
+      if (mounted) {
+        final croppedResult = await ImageCropDialog.show(context, imagePath);
+        if (croppedResult != null) {
+          imagePath = croppedResult;
+        }
+      }
+
+      if (imagePath.startsWith('data:image/')) {
+        imagePath = await MarkdownImageStore.saveDataUrl(imagePath);
+      } else if (imagePath.startsWith('blob:')) {
+        final res = await http.get(Uri.parse(imagePath));
+        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+          final dataUrl =
+              'data:image/jpeg;base64,${base64Encode(res.bodyBytes)}';
+          imagePath = await MarkdownImageStore.saveDataUrl(dataUrl);
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _floatingImageSource = imagePath;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Fehler beim Laden des Bildrahmens: $e')),
+        );
+      }
+    }
+  }
+
+  void _fixFloatingFrame({
+    required ImageFloatAlign align,
+    required double width,
+    required double verticalFraction,
+  }) {
+    final source = _floatingImageSource;
+    if (source == null) return;
+
+    final directive = FloatingImageSpec(
+      alt: 'Bild',
+      source: source,
+      align: align,
+      width: width,
+    ).toMarkdown();
+
+    final current = _textController.text;
+    String updated;
+    if (current.trim().isEmpty) {
+      updated = '$directive\n\n';
+    } else {
+      // Absatz-Grenzen bestimmen und passend zur vertikalen Drop-Position einfügen
+      final paragraphs = current.split(RegExp(r'\n{2,}'));
+      final targetIndex = (verticalFraction * paragraphs.length)
+          .floor()
+          .clamp(0, paragraphs.length - 1);
+      paragraphs[targetIndex] = '$directive\n${paragraphs[targetIndex]}';
+      updated = paragraphs.join('\n\n');
+    }
+
+    setState(() {
+      _floatingImageSource = null;
+      if (_currentMode == ViewMode.editor) {
+        _currentMode = ViewMode.split;
+      }
+    });
+    _textController.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: updated.length),
+    );
+    _scheduleAutoSave();
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bildrahmen fixiert – Text fließt jetzt um das Bild!'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Color(widget.note.backgroundColor).computeLuminance() < 0.5;
@@ -386,6 +487,16 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               icon: const Icon(Icons.add_photo_alternate_outlined),
               tooltip: 'Bild einfügen',
               onPressed: _pickAndInsertImage,
+            ),
+            IconButton(
+              key: const Key('floating_frame_appbar_button'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.picture_in_picture_alt_outlined,
+                color: _floatingImageSource != null ? Colors.amber : textColor,
+              ),
+              tooltip: 'Fliegender Bildrahmen (Textumfluss)',
+              onPressed: _pickAndStartFloatingFrame,
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -593,6 +704,16 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                         icon: Icon(Icons.add_photo_alternate_outlined, color: textColor),
                         onPressed: _pickAndInsertImage,
                       ),
+                      IconButton(
+                        tooltip: 'Fliegender Bildrahmen (Textumfluss)',
+                        icon: Icon(
+                          Icons.picture_in_picture_alt_outlined,
+                          color: _floatingImageSource != null
+                              ? Colors.amber
+                              : textColor,
+                        ),
+                        onPressed: _pickAndStartFloatingFrame,
+                      ),
                     ],
                   ),
                 ),
@@ -609,38 +730,41 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   customOpacity: widget.note.backgroundOpacity,
                   isCard: false,
                 ),
-                child: Row(
+                child: Stack(
                   children: [
-                    if (_currentMode != ViewMode.preview)
-                      Expanded(
-                        child: TextField(
-                          controller: _textController,
-                          focusNode: _editorFocusNode,
-                          maxLines: null,
-                          expands: true,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 16 * widget.note.fontSizeMultiplier,
+                    Row(
+                      children: [
+                        if (_currentMode != ViewMode.preview)
+                          Expanded(
+                            child: TextField(
+                              controller: _textController,
+                              focusNode: _editorFocusNode,
+                              maxLines: null,
+                              expands: true,
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 16 * widget.note.fontSizeMultiplier,
+                              ),
+                              decoration: const InputDecoration(
+                                contentPadding: EdgeInsets.all(16),
+                                border: InputBorder.none,
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
                           ),
-                          decoration: const InputDecoration(
-                            contentPadding: EdgeInsets.all(16),
-                            border: InputBorder.none,
+                        if (_currentMode == ViewMode.split)
+                          VerticalDivider(
+                            width: 1,
+                            color: textColor.withValues(alpha: 0.2),
                           ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                    if (_currentMode == ViewMode.split)
-                      VerticalDivider(
-                        width: 1,
-                        color: textColor.withValues(alpha: 0.2),
-                      ),
-                    if (_currentMode != ViewMode.editor)
-                      Expanded(
-                        child: Markdown(
-                          data: _textController.text,
-                          selectable: true,
-                          imageBuilder: _buildMarkdownImage,
-                          styleSheet:
+                        if (_currentMode != ViewMode.editor)
+                          Expanded(
+                            child: WrappingMarkdownPreview(
+                              data: _textController.text,
+                              imageBuilder: _buildMarkdownImage,
+                              textColor: textColor,
+                              fontSize: 15 * widget.note.fontSizeMultiplier,
+                              styleSheet:
                               MarkdownStyleSheet.fromTheme(
                                 Theme.of(context),
                               ).copyWith(
@@ -741,7 +865,16 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                                   ),
                                 ),
                               ),
-                        ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (_floatingImageSource != null)
+                      FloatingImageOverlay(
+                        imageSource: _floatingImageSource!,
+                        onCancel: () =>
+                            setState(() => _floatingImageSource = null),
+                        onFix: _fixFloatingFrame,
                       ),
                   ],
                 ),
@@ -1505,8 +1638,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     final expandedMarkdown = MarkdownImageStore.expandReferences(
       _textController.text,
     );
-    final htmlContent = md.markdownToHtml(
+    final withHtmlFloats = FloatingImageSpec.replaceWithHtmlFloats(
       expandedMarkdown,
+    );
+    final htmlContent = md.markdownToHtml(
+      withHtmlFloats,
       extensionSet: md.ExtensionSet.gitHubFlavored,
     );
 

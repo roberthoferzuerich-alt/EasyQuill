@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-12",
+    "title": "Fliegender Bildrahmen mit echtem Textumfluss",
+    "summary": "Im Markdown-Editor lassen sich Bilder jetzt als frei beweglicher, skalierbarer Rahmen über dem Dokument positionieren – nach dem Fixieren fließt der Text seitlich und unterhalb um das Bild herum.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neues Icon „Fliegender Bildrahmen (Textumfluss)“ in AppBar und Toolbar des Markdown-Editors"
+      },
+      {
+        "type": "feature",
+        "text": "Frei beweglicher und per Eck-Griff skalierbarer Bildrahmen mit automatischer Ausrichtung (Links, Zentriert, Rechts) und 1-Klick-Fixieren"
+      },
+      {
+        "type": "feature",
+        "text": "Echter Magazin-Textumfluss in der Markdown-Vorschau (seitlich neben und in voller Breite unterhalb des Bildrahmens)"
+      },
+      {
+        "type": "improvement",
+        "text": "HTML-Export unterstützt fixierte Bildrahmen automatisch mit echtem CSS-Textumfluss (float: left / right)"
+      }
+    ]
+  },
+  {
     "version": "1.3.1",
     "date": "2026-12-12",
     "title": "Saubere Bild-Verweise im Markdown-Editor (Web & Android)",

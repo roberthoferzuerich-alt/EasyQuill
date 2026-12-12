@@ -1,13 +1,12 @@
-# EasyQuill v1.3.1 🪶
+# EasyQuill v1.4.0 🪶
 
-Verbesserungs-Release von **EasyQuill** für ein sauberes, schnelles Arbeiten mit **Bildern im Markdown-Editor** (besonders in der WebApp).
+Neues Funktions-Release von **EasyQuill** mit **fliegendem Bildrahmen und echtem Textumfluss** im Markdown-Editor.
 
-## ✨ Verbesserungen in v1.3.1
+## ✨ Neuerungen in v1.4.0
 
-- 🖼️ **Kurze Bild-Verweise statt Base64-Textwand:** Eingefügte Bilder erscheinen im Markdown-Quelltext jetzt sauber als `![Bild](eqimg://bild_...)` statt als riesiger `data:image/png;base64,...`-Block.
-- ✨ **Automatische Bereinigung bestehender Geschichten:** Bereits vorhandene Base64-Bilder in deinen Markdown-Notizen werden beim Öffnen automatisch in kurze `eqimg://`-Verweise umgewandelt – alle Bilder bleiben erhalten.
-- 📄 **Volle Kompatibilität:** Vorschau, PDF-Export, HTML-Export und der **Android ↔ WebApp**-Transfer lösen `eqimg://`-Bilder automatisch auf.
-- 💾 **5–10× kleinere Web-Bilder:** Zugeschnittene Bilder werden in der WebApp platzsparend als JPEG (Qualität 85) gespeichert.
+- 🖼️ **Fliegender Bildrahmen (Textumfluss):** Neues Icon direkt in AppBar und Markdown-Toolbar – Bild auswählen, frei über das Dokument ziehen, per Eck-Griff skalieren und mit **„Fixieren“** verankern.
+- 📰 **Echter Magazin-Textumfluss:** In der Markdown-Vorschau fließt der Text sauber seitlich neben dem Bildrahmen entlang und darunter wieder über die volle Breite weiter (*Links*, *Rechts* oder *Zentriert*).
+- 🌐 **CSS-Textumfluss im HTML-Export:** Beim Export als HTML werden fixierte Bildrahmen automatisch als echtes CSS-`float` umgesetzt.
 
 ## 📲 Installation (Android)
 
