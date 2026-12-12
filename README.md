@@ -14,9 +14,9 @@ Ein moderner, leistungsstarker und datenschutzfreundlicher Notizen-Editor für C
 
 ### 📝 Editor & Gestaltung
 - **Rich-Text-Editor (Flutter Quill):** Formatierungen wie Fett, Kursiv, Unterstrichen, Aufzählungen, Nummerierungen, Überschriften, Textfarben und mehr.
-- **Markdown-Unterstützung:** Nahtloser Notizmodus mit Syntax-Highlighting, GitHub-Style-Vorschau (Code-Blöcke, Tabellen, Zitate), Tabellen-Editor, Vorlagen und 1-Klick-Import aus der Zwischenablage.
+- **Markdown-Unterstützung & Fehlerengine:** Nahtloser Notizmodus mit Syntax-Highlighting, GitHub-Style-Vorschau (Code-Blöcke, Tabellen, Zitate), Tabellen-Editor, Vorlagen, 1-Klick-Import aus der Zwischenablage sowie eingebauter **Live-Fehlerengine** (farbige Markierung, 1-Klick-Korrektur mit Rückgängig und ausführliche Erklärungen mit Vorher/Nachher-Beispielen).
 - **Auto-Save & Wortzähler:** Automatisches Zwischenspeichern nach 2 Sekunden sowie Live-Anzeige von Wörtern und Zeichen in beiden Editoren.
-- **Bilder-Integration:** Bilder direkt in Notizen einfügen (inkl. Zuschneiden) mit automatischer lokaler Bild-Speicherung.
+- **Bilder & Fliegender Bildrahmen (Textumfluss):** Bilder direkt einfügen & zuschneiden (kurze `eqimg://`-Verweise ohne Base64-Textwand) sowie **frei beweglicher, skalierbarer Bildrahmen**, um den der Text nach dem Fixieren in Vorschau und HTML-Export herumfließt.
 - **Individuelle Notiz-Gestaltung:** Einstellbare Hintergrundfarben, benutzerdefinierte Hintergründe & Muster, Transparenzen, Schriftarten und Schriftgrößen pro Notiz.
 
 ### 🗂️ Organisation & Produktivität
@@ -35,7 +35,8 @@ Ein moderner, leistungsstarker und datenschutzfreundlicher Notizen-Editor für C
 - **Isar Community NoSQL Datenbank:** Extrem schnelle, reaktive Datenhaltung mit Live-Streams auf Android/iOS/Desktop sowie sauber getrenntem Web-Speicher (Conditional Imports).
 - **Lokale Backups:** Erstellung zeitgestempelter Datenbank-Backups (`.isar`), sichere Wiederherstellung mit Rollback-Schutz und Export.
 - **Automatische Backups:** Periodische, automatische Sicherungen mit einstellbarem Intervall (Täglich / 3 Tage / Wöchentlich / 14 Tage) und automatischer Rotation (behält die letzten 5 automatischen Backups).
-- **JSON-Export & -Import:** Plattform- und datenbankunabhängiges JSON-Backup-Format zum Archivieren, Hinzufügen oder vollständigen Wiederherstellen von Notizen.
+- **JSON-Export & -Import / Android ↔ WebApp Übertragung:** Plattform- und datenbankunabhängiges JSON-Format sowie dedizierter Menüpunkt **„Android ↔ WebApp kopieren“** zum verlustfreien Übertragen einzelner oder aller Beiträge in beide Richtungen (inkl. Vorschau, Einzelauswahl und Duplikat-Schutz).
+- **Benutzerhandbuch & Releases:** Integriertes durchsuchbares Benutzerhandbuch (`#/manual`) sowie Release-Historie (`#/releases`) mit automatischer Release-Prüfung (`tool/check_release.dart`).
 
 ### 🎨 Theme & Personalisierung
 - **Dark Mode & Light Mode:** Nahtloser Wechsel zwischen hellem und dunklem Design.

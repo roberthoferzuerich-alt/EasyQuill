@@ -53,9 +53,16 @@ Der Markdown-Editor richtet sich an alle, die strukturiert, ablenkungsfrei und p
   3. **Nur Vorschau:** Saubere Leseansicht mit auswählbarem Text.
 
 ### Markdown-Toolbar & Tabellen-Editor
-* Die horizontale Toolbar bietet Schnell-Buttons für Fett (`**`), Kursiv (`*`), Durchgestrichen (`~~`), H1–H3, Listen, Zitate, Inline-Code, Code-Blöcke, Links, Trennlinien und Bilder.
+* Die horizontale Toolbar bietet Schnell-Buttons für Fett (`**`), Kursiv (`*`), Durchgestrichen (`~~`), H1–H3, Listen, Zitate, Inline-Code, Code-Blöcke, Links, Trennlinien, Bilder und den **Fliegenden Bildrahmen**.
 * Über das **Tabellen-Symbol** öffnest du einen interaktiven **Tabellen-Editor**, in dem du Spalten- und Zeilenzahl sowie Zellinhalte bequem einträgst – EasyQuill erzeugt automatisch sauberes Markdown.
 * Über das **🎨 Farbpaletten-Symbol** in der AppBar kannst du auch Markdown-Notizen eigene Hintergrundfarben und Muster geben.
+
+### Bilder & Fliegender Bildrahmen (Textumfluss)
+* **Saubere Bild-Verweise (`eqimg://...`):** Eingefügte Bilder (auch in der WebApp) werden automatisch platzsparend gespeichert und im Markdown-Quelltext als kurzer, übersichtlicher Verweis `![Bild](eqimg://bild_...)` statt als langer Base64-Textblock angezeigt.
+* **Fliegender Bildrahmen:** Tippe in der AppBar oder Toolbar auf das **🖼️ Rahmen-Symbol („Fliegender Bildrahmen“)**:
+  1. Wähle ein Bild aus (und schneide es bei Bedarf zu) – es erscheint als **frei beweglicher Rahmen** über deinem Dokument.
+  2. **Positionieren & Skalieren:** Ziehe den Rahmen an die gewünschte Stelle im Text (EasyQuill erkennt automatisch *Links*, *Zentriert* oder *Rechts* – alternativ oben per Chip wählbar) und ändere die Größe über den **Eck-Griff** unten rechts.
+  3. **Fixieren (`✓ Fixieren`):** Verankert das Bild am gewählten Absatz (`![Bild|float=left,width=200](eqimg://...)`). In der **Vorschau** und beim **HTML-Export** fließt der Text anschließend sauber seitlich neben und in voller Breite unterhalb des Bildrahmens herum!
 
 ### Vorlagen & Zwischenablage-Import
 * Beim Erstellen einer neuen Notiz kannst du fertige **Vorlagen** (*Checkliste*, *Meeting*, *Tagebuch*, *Projekt-Notiz*) nutzen.
@@ -115,9 +122,17 @@ Erkannte Stellen werden direkt im Markdown-Editor farblich markiert (Wellenlinie
 
 ---
 
-## 7. Backup & Datensicherheit
+## 7. Backup, Übertragung (Android ↔ WebApp) & Datensicherheit
 
-EasyQuill speichert alle Daten **zu 100 % lokal** – ohne Cloud-Zwang und ohne Benutzerkonto. Unter **Einstellungen → Backup & Wiederherstellung** stehen drei Sicherungswege bereit:
+EasyQuill speichert alle Daten **zu 100 % lokal** – ohne Cloud-Zwang und ohne Benutzerkonto.
+
+### Beiträge zwischen Android & WebApp kopieren
+Über den Menüpunkt **☰ → Android ↔ WebApp kopieren** überträgst du einzelne oder alle Beiträge verlustfrei in **beide Richtungen**:
+* **Einzelner Beitrag:** Halte eine Notiz-Kachel lange gedrückt → **„Für Android/WebApp kopieren“** (kopiert den Beitrag inkl. Formatierung, Markdown, Bildern, Farben & Tags in die Zwischenablage).
+* **Alle Beiträge:** Im Screen *Android ↔ WebApp kopieren* über **„Alle als JSON speichern/teilen“** oder **„In Zwischenablage kopieren“**.
+* **Übernehmen mit Vorschau & Duplikat-Schutz:** Auf dem Zielgerät die `.json`-Datei laden oder den Text einfügen (`Strg+V` / *Aus Zwischenablage einfügen*), gewünschte Beiträge per Checkbox auswählen (bereits vorhandene Einträge werden automatisch erkannt) und auf **„Übernehmen“** tippen.
+
+### Backups unter Einstellungen → Backup & Wiederherstellung
 
 | Methode | Format | Ideal für |
 | :--- | :--- | :--- |

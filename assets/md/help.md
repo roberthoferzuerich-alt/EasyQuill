@@ -24,7 +24,8 @@ Der visuelle Editor bietet dir alle Freiheiten:
 Für Entwickler und Freunde des schnellen, ablenkungsfreien Schreibens:
 * **Syntax-Highlighting & GitHub-Vorschau:** Markdown-Befehle werden beim Tippen hervorgehoben; die Vorschau rendert Überschriften, Tabellen, Zitate, Inline-Code und Code-Blöcke sauber und auswählbar.
 * **Ansichtsmodi:** Wechsle über das Auge-/Stift-Symbol oben rechts zwischen reinem Editor, reiner Vorschau oder der praktischen Split-View (Editor und Vorschau nebeneinander).
-* **Schnellzugriff & Tabellen:** Eine Toolbar hilft dir, schnell Fett, Kursiv, Überschriften, Listen, Code-Blöcke, Bilder (inkl. Zuschnitt) und Markdown-Tabellen über den Tabellen-Editor einzufügen.
+* **Schnellzugriff, Tabellen & Bildrahmen:** Eine Toolbar hilft dir, schnell Fett, Kursiv, Überschriften, Listen, Code-Blöcke, Tabellen, normale Bilder (als kurze `eqimg://`-Verweise) und den **Fliegenden Bildrahmen** einzufügen. Den fliegenden Rahmen kannst du frei über das Dokument ziehen, skalieren und fixieren – danach fließt der Text seitlich und unterhalb um das Bild herum.
+* **Markdown-Fehlerengine:** Erkennt Syntaxfehler live, hebt sie farblich im Text hervor (Rot/Orange/Blau), schlägt 1-Klick-Korrekturen vor und bietet auf Wunsch ausführliche Erklärungen mit Vorher/Nachher-Beispielen.
 * **Vorlagen & Zwischenablage:** Über das **+**-Symbol kannst du fertige Vorlagen (*Checkliste*, *Meeting*, *Tagebuch*, *Projekt-Notiz*) starten oder **Markdown direkt aus der Zwischenablage** (z. B. kopierte Chats) mit einem Tipp importieren.
 * **Direkt in den Papierkorb:** Auch im Markdown-Editor kannst du die geöffnete Notiz direkt über das **Papierkorb-Symbol** in der AppBar in den Papierkorb verschieben.
 
@@ -67,6 +68,8 @@ Wische auf dem Homescreen vom linken Rand zur Mitte oder tippe auf das Menü-Ico
 * **⏰ Erinnerungen:** Setze im Editor über das **Wecker-Symbol** ein Datum und eine Uhrzeit (oder entferne eine bestehende Erinnerung direkt im Dialog). EasyQuill plant automatisch eine lokale Push-Benachrichtigung — ein Tipp auf die Benachrichtigung öffnet direkt die zugehörige Notiz im Editor. Beim Archivieren oder Löschen der Notiz wird die Erinnerung automatisch storniert.
 * **📦 Archivieren:** Verstecke Notizen vom Startbildschirm, ohne sie zu löschen. Archivierte Notizen findest du im Hauptmenü unter "Archivieren" wieder.
 * **🗑️ Papierkorb:** Gelöschte Notizen landen zunächst im Papierkorb. Du kannst jede Notiz direkt über das **Papierkorb-Symbol auf der Kachel** (inkl. *Rückgängig*-Option), über das **Papierkorb-Symbol in der Editor-AppBar** oder über das Kontextmenü in den Papierkorb verschieben. Im Papierkorb lassen sich Notizen wiederherstellen oder endgültig löschen.
+* **🔄 Android ↔ WebApp kopieren:** Übertrage einzelne Notizen (*Kontextmenü → „Für Android/WebApp kopieren“*) oder komplette Sammlungen per JSON-Datei/Zwischenablage verlustfrei in beide Richtungen – inklusive Vorschau, Einzelauswahl und Duplikat-Erkennung.
+* **📖 Benutzerhandbuch & 🆕 Releases:** Im Hauptmenü findest du das ausführliche **Benutzerhandbuch** (mit Kapitel-Navigation und Suche) sowie **Releases & Neuerungen** mit der kompletten Versionshistorie.
 * **📱 Widget-Stil:** EasyQuill erlaubt es dir, Widgets für deinen Handy-Homescreen vorzubereiten. Wähle Farben und Stile (z.B. "Dunkler Header" oder "Grüner Header"), um deine Notizen später als Widget auf dem Startbildschirm zu platzieren.
 
 ---
