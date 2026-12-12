@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-12",
+    "title": "Android ↔ WebApp Übertragung & reparierte Titel-Bearbeitung",
+    "summary": "Beiträge lassen sich jetzt komfortabel in beide Richtungen zwischen Android und WebApp kopieren; zudem wurde die Titel-Bearbeitung im Text- und Markdown-Editor repariert.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer Menüpunkt „Android ↔ WebApp kopieren“ zum verlustfreien Übertragen einzelner oder aller Beiträge per JSON-Datei oder Zwischenablage (in beide Richtungen)"
+      },
+      {
+        "type": "feature",
+        "text": "Interaktive Vorschau mit Einzelauswahl (Checkboxen) und automatischer Duplikat-Erkennung („Bereits vorhanden“ / „Nur neue“) beim Übernehmen"
+      },
+      {
+        "type": "feature",
+        "text": "Kontextmenü-Aktion „Für Android/WebApp kopieren“ für einzelne Notiz-Kacheln"
+      },
+      {
+        "type": "fix",
+        "text": "Titel-Bearbeitung im Markdown- und Rich-Text-Editor repariert: Titel-Feld im Markdown-Editor in voller Breite unter die AppBar verlegt, eigene FocusNodes und keine Screen-Rebuilds beim Tippen"
+      }
+    ]
+  },
+  {
     "version": "1.2.1",
     "date": "2026-12-09",
     "title": "Integriertes Benutzerhandbuch mit Suche & Kapitel-Navigation",

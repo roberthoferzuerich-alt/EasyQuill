@@ -176,6 +176,57 @@ class DatabaseService {
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
+  /// Exportiert eine einzelne Notiz als kompatibles JSON-Paket (z. B. für Android → WebApp).
+  static String exportSingleNoteToJson(NoteModel note) {
+    final payload = {
+      'format': 'easy_quill_backup',
+      'version': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'count': 1,
+      'notes': [note.toJson()],
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Parst Notizen aus einem EasyQuill-JSON-Export (Backup-Datei, Transfer-Paket oder Einzelnotiz),
+  /// ohne sie direkt zu speichern – ideal für Vorschau & Einzelauswahl.
+  static List<NoteModel> parseNotesFromJson(String jsonContent) {
+    final decoded = jsonDecode(jsonContent);
+    List<dynamic> rawNotes;
+    if (decoded is Map<String, dynamic> && decoded['notes'] is List) {
+      rawNotes = decoded['notes'] as List<dynamic>;
+    } else if (decoded is List) {
+      rawNotes = decoded;
+    } else if (decoded is Map<String, dynamic> &&
+        (decoded.containsKey('title') ||
+            decoded.containsKey('contentJson') ||
+            decoded.containsKey('markdownText'))) {
+      rawNotes = [decoded];
+    } else {
+      throw const FormatException('Ungültiges EasyQuill-JSON-Format.');
+    }
+
+    final parsedNotes = <NoteModel>[];
+    for (final item in rawNotes) {
+      if (item is Map<String, dynamic>) {
+        parsedNotes.add(NoteModel.fromJson(item));
+      }
+    }
+    return parsedNotes;
+  }
+
+  /// Speichert eine ausgewählte Liste von Notizen als neue Einträge.
+  static Future<int> importSelectedNotes(List<NoteModel> notes) async {
+    for (final note in notes) {
+      final copy = NoteModel.fromJson(note.toJson())
+        ..id = NoteModel.autoIncrementId;
+      await _backend.saveNote(copy);
+    }
+    final allNotes = await _backend.getAllNotes();
+    await NotificationService.rescheduleAllReminders(allNotes);
+    return notes.length;
+  }
+
   /// Importiert Notizen aus einer JSON-Exportdatei.
   /// Bei [replaceExisting] = true werden alle bestehenden Notizen ersetzt,
   /// andernfalls werden die importierten Notizen als neue Einträge hinzugefügt.
@@ -183,24 +234,10 @@ class DatabaseService {
     String jsonContent, {
     bool replaceExisting = false,
   }) async {
-    final decoded = jsonDecode(jsonContent);
-    List<dynamic> rawNotes;
-    if (decoded is Map<String, dynamic> && decoded['notes'] is List) {
-      rawNotes = decoded['notes'] as List<dynamic>;
-    } else if (decoded is List) {
-      rawNotes = decoded;
-    } else {
-      throw const FormatException('Ungültiges JSON-Backup-Format.');
-    }
-
-    final parsedNotes = <NoteModel>[];
-    for (final item in rawNotes) {
-      if (item is Map<String, dynamic>) {
-        final note = NoteModel.fromJson(item);
-        if (!replaceExisting) {
-          note.id = NoteModel.autoIncrementId;
-        }
-        parsedNotes.add(note);
+    final parsedNotes = parseNotesFromJson(jsonContent);
+    if (!replaceExisting) {
+      for (final note in parsedNotes) {
+        note.id = NoteModel.autoIncrementId;
       }
     }
 

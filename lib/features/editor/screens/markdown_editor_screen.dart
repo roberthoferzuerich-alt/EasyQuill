@@ -36,13 +36,13 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   final DatabaseService _databaseService = DatabaseService();
   late _MarkdownSyntaxController _textController;
   late TextEditingController _titleController;
+  final FocusNode _titleFocusNode = FocusNode();
   final FocusNode _editorFocusNode = FocusNode();
+  final ValueNotifier<String> _saveStatusNotifier = ValueNotifier<String>('');
   ViewMode _currentMode = ViewMode.split;
   DateTime? _reminderAt;
   bool _movedToTrash = false;
   Timer? _autoSaveTimer;
-  bool _isSaving = false;
-  bool _justSaved = false;
   List<MarkdownIssue> _lintIssues = const [];
   MarkdownIssue? _selectedLintIssue;
   bool _showLintPanel = false;
@@ -54,8 +54,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _titleController = TextEditingController(text: widget.note.title);
     _reminderAt = widget.note.reminderAt;
     _runMarkdownLint();
-    _titleController.addListener(_onContentChanged);
-    _textController.addListener(_onContentChanged);
+    _textController.addListener(_onBodyChanged);
   }
 
   void _runMarkdownLint() {
@@ -75,18 +74,23 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
   }
 
-  void _onContentChanged() {
+  void _scheduleAutoSave() {
     if (_movedToTrash) return;
-    _runMarkdownLint();
-    if (mounted) {
-      setState(() {
-        _justSaved = false;
-      });
-    }
+    _saveStatusNotifier.value = '';
     _autoSaveTimer?.cancel();
     _autoSaveTimer = Timer(const Duration(seconds: 2), () {
       _saveNote(fromAutoSave: true);
     });
+  }
+
+  void _onBodyChanged() {
+    if (_movedToTrash) return;
+    _runMarkdownLint();
+    _scheduleAutoSave();
+  }
+
+  void _onContentChanged() {
+    _scheduleAutoSave();
   }
 
   void _selectLintIssue(MarkdownIssue issue) {
@@ -178,9 +182,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   @override
   void dispose() {
     _autoSaveTimer?.cancel();
-    _titleController.removeListener(_onContentChanged);
-    _textController.removeListener(_onContentChanged);
+    _textController.removeListener(_onBodyChanged);
+    _titleFocusNode.dispose();
     _editorFocusNode.dispose();
+    _saveStatusNotifier.dispose();
     _textController.dispose();
     _titleController.dispose();
     super.dispose();
@@ -202,7 +207,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
 
     if (fromAutoSave && mounted) {
-      setState(() => _isSaving = true);
+      _saveStatusNotifier.value = 'Speichert…';
     }
 
     widget.note.title = title.isEmpty ? 'Unbenannte Notiz' : title;
@@ -212,10 +217,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     await _databaseService.saveNote(widget.note);
 
     if (fromAutoSave && mounted) {
-      setState(() {
-        _isSaving = false;
-        _justSaved = true;
-      });
+      _saveStatusNotifier.value = 'Gespeichert';
     }
   }
 
@@ -302,19 +304,6 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           iconTheme: IconThemeData(color: textColor),
-          title: TextField(
-            controller: _titleController,
-            style: TextStyle(
-              color: textColor,
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
-            ),
-            decoration: InputDecoration(
-              hintText: 'Titel',
-              hintStyle: TextStyle(color: textColor.withValues(alpha: 0.6)),
-              border: InputBorder.none,
-            ),
-          ),
           actions: [
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -450,6 +439,39 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         ),
         body: Column(
           children: [
+            // Titel-Eingabefeld in voller Breite (gut erreichbar auf Handy, Tablet & Desktop)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 6.0,
+              ),
+              child: TextField(
+                key: const Key('markdown_title_field'),
+                controller: _titleController,
+                focusNode: _titleFocusNode,
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => _editorFocusNode.requestFocus(),
+                onChanged: (_) => _scheduleAutoSave(),
+                style: TextStyle(
+                  color: textColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Titel eingeben...',
+                  hintStyle: TextStyle(
+                    color: textColor.withValues(alpha: 0.55),
+                  ),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                ),
+              ),
+            ),
+            Divider(
+              height: 1,
+              color: textColor.withValues(alpha: 0.12),
+            ),
             // Eine erweiterte Markdown-Toolbar
             if (_currentMode != ViewMode.preview)
               Container(
@@ -1047,11 +1069,6 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         ? 0
         : text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
     final chars = text.length;
-    final statusText = _isSaving
-        ? 'Speichert…'
-        : _justSaved
-            ? 'Gespeichert'
-            : '';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1070,14 +1087,19 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               color: textColor.withValues(alpha: 0.6),
             ),
           ),
-          if (statusText.isNotEmpty)
-            Text(
-              statusText,
-              style: TextStyle(
-                fontSize: 11,
-                color: textColor.withValues(alpha: 0.6),
-              ),
-            ),
+          ValueListenableBuilder<String>(
+            valueListenable: _saveStatusNotifier,
+            builder: (context, statusText, _) {
+              if (statusText.isEmpty) return const SizedBox.shrink();
+              return Text(
+                statusText,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: textColor.withValues(alpha: 0.6),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );

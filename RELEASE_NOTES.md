@@ -1,12 +1,13 @@
-# EasyQuill v1.2.1 🪶
+# EasyQuill v1.3.0 🪶
 
-Update von **EasyQuill** mit neuem, integriertem **Benutzerhandbuch** direkt in der App.
+Neues Funktions- & Bugfix-Release von **EasyQuill** mit bidirektionaler **Android ↔ WebApp Übertragung** und reparierter **Titel-Bearbeitung**.
 
-## ✨ Neuerungen in v1.2.1
+## ✨ Neuerungen & Korrekturen in v1.3.0
 
-- 📖 **Benutzerhandbuch im Menü:** Ausführliche Anleitung zu allen Funktionen von EasyQuill (Rich-Text, Markdown-Editor, Markdown-Fehlerengine, Organisation, PIN-Sperre, Erinnerungen, Export und Backups).
-- 🔍 **Kapitel-Navigation & Suche:** Schnelles Filtern nach Einzelkapiteln sowie integrierte Suche direkt im Benutzerhandbuch.
-- 🌐 **Direkte Web-Route (`#/manual`):** Das Benutzerhandbuch lässt sich in der WebApp auch direkt über einen Link öffnen.
+- 🔄 **Android ↔ WebApp kopieren:** Neuer Menüpunkt zum verlustfreien Übertragen von Beiträgen zwischen Android und WebApp (per JSON-Datei, Teilen oder Zwischenablage in beide Richtungen).
+- ☑️ **Vorschau, Einzelauswahl & Duplikat-Schutz:** Beim Übernehmen siehst du alle enthaltenen Beiträge vorab, kannst gezielt einzelne Einträge auswählen und bereits vorhandene Notizen automatisch überspringen.
+- 📋 **Einzelne Notiz kopieren:** Über das Kontextmenü (*lange gedrückt halten → „Für Android/WebApp kopieren“*) lässt sich jeder Beitrag direkt in die Zwischenablage kopieren.
+- 🛠️ **Titel-Bearbeitung repariert:** Das Titel-Feld im Markdown-Editor liegt jetzt in voller Breite unter der AppBar (kein Zusammendrücken mehr auf schmalen Bildschirmen), und beide Editoren nutzen eigene, stabile FocusNodes ohne störende Rebuilds beim Tippen.
 
 ## 📲 Installation (Android)
 

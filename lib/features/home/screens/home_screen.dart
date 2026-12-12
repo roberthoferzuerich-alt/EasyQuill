@@ -22,6 +22,7 @@ import '../../help/screens/help_screen.dart';
 import '../../help/screens/user_manual_screen.dart';
 import '../../releases/screens/release_screen.dart';
 import '../../about/screens/about_screen.dart';
+import '../../settings/screens/android_transfer_screen.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../../theme/background_pattern_painter.dart';
 import '../widgets/note_search_delegate.dart';
@@ -248,6 +249,19 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             const Divider(),
+            ListTile(
+              leading: const Icon(Icons.sync_alt),
+              title: const Text('Android ↔ WebApp kopieren'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AndroidTransferScreen(),
+                  ),
+                ).then((_) => _loadCategories());
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.widgets_outlined),
               title: const Text('Widget'),
@@ -1241,6 +1255,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const PopupMenuItem(
+          value: 'copy_transfer',
+          child: Row(
+            children: [
+              Icon(Icons.sync_alt, size: 20),
+              SizedBox(width: 12),
+              Text('Für Android/WebApp kopieren'),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
           value: 'share',
           child: Row(
             children: [
@@ -1314,6 +1338,20 @@ class _HomeScreenState extends State<HomeScreen> {
           break;
         case 'delete':
           _confirmMoveToTrash(note);
+          break;
+        case 'copy_transfer':
+          final transferJson = DatabaseService.exportSingleNoteToJson(note);
+          Clipboard.setData(ClipboardData(text: transferJson)).then((_) {
+            if (mounted) {
+              ScaffoldMessenger.of(this.context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    '„${note.title}“ für Android/WebApp in die Zwischenablage kopiert!',
+                  ),
+                ),
+              );
+            }
+          });
           break;
         case 'share':
           final content = note.toQuillDocument().toPlainText().trim();

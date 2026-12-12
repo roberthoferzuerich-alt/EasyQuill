@@ -40,6 +40,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   late TextEditingController _titleController;
   late quill.QuillController _quillController;
+  final FocusNode _titleFocusNode = FocusNode();
   final FocusNode _editorFocusNode = FocusNode();
   final ScrollController _editorScrollController = ScrollController();
   StreamSubscription<quill.DocChange>? _docChangeSubscription;
@@ -97,7 +98,6 @@ class _EditorScreenState extends State<EditorScreen> {
       _backgroundOpacity = null;
     }
 
-    _titleController.addListener(_onContentChanged);
     _docChangeSubscription = _quillController.document.changes.listen((_) {
       _onContentChanged();
     });
@@ -127,9 +127,9 @@ class _EditorScreenState extends State<EditorScreen> {
   void dispose() {
     _autoSaveTimer?.cancel();
     _docChangeSubscription?.cancel();
-    _titleController.removeListener(_onContentChanged);
     _titleController.dispose();
     _quillController.dispose();
+    _titleFocusNode.dispose();
     _editorFocusNode.dispose();
     _editorScrollController.dispose();
     _saveStatusNotifier.dispose();
@@ -452,10 +452,15 @@ class _EditorScreenState extends State<EditorScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16.0,
-                  vertical: 8.0,
+                  vertical: 6.0,
                 ),
                 child: TextField(
+                  key: const Key('editor_title_field'),
                   controller: _titleController,
+                  focusNode: _titleFocusNode,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _editorFocusNode.requestFocus(),
+                  onChanged: (_) => _onContentChanged(),
                   style: baseStyle.copyWith(
                     // Die Schriftgröße des Titels bleibt fix
                     fontSize: 22,
@@ -463,13 +468,19 @@ class _EditorScreenState extends State<EditorScreen> {
                     color: textColor, // Titel-Farbe anpassen
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Titel',
+                    hintText: 'Titel eingeben...',
                     hintStyle: baseStyle.copyWith(
-                      color: textColor.withValues(alpha: 0.6),
+                      color: textColor.withValues(alpha: 0.55),
                     ), // Placeholder anpassen
                     border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
                   ),
                 ),
+              ),
+              Divider(
+                height: 1,
+                color: textColor.withValues(alpha: 0.12),
               ),
 
               // Der eigentliche Texteditor (nimmt den restlichen Platz ein)
