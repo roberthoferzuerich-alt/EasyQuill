@@ -64,6 +64,12 @@ class IoDatabaseBackend implements DatabaseBackend {
   }
 
   @override
+  Future<String> getStoragePath() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return '${dir.path}${Platform.pathSeparator}default.isar';
+  }
+
+  @override
   Future<void> createBackup(String targetPath) async {
     final file = File(targetPath);
     if (await file.exists()) {

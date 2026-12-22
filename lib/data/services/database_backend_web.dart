@@ -91,6 +91,11 @@ class WebDatabaseBackend implements DatabaseBackend {
   }
 
   @override
+  Future<String> getStoragePath() async {
+    return 'Browser-Speicher (LocalStorage → $_prefsKey)';
+  }
+
+  @override
   Future<void> createBackup(String targetPath) async {}
 
   @override

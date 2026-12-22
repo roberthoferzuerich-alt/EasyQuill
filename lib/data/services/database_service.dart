@@ -30,6 +30,11 @@ class DatabaseService {
     await _backend.initialize();
   }
 
+  /// Gibt den aktuellen Speicherpfad der Notizen-Datenbank zurück.
+  static Future<String> getStoragePath() async {
+    return await _backend.getStoragePath();
+  }
+
   // --- CRUD OPERATIONEN ---
 
   Future<List<NoteModel>> getAllNotes() async {

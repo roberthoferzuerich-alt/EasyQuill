@@ -28,8 +28,14 @@ import '../../../theme/background_pattern_painter.dart';
 class EditorScreen extends StatefulWidget {
   final NoteModel? note; // Wenn null, erstellen wir eine neue Notiz
   final String? initialCategory; // Falls vom HomeScreen übergeben
+  final List<String>? initialTags; // Optionale Start-Tags (z. B. ['Geschichten', 'Zoe'])
 
-  const EditorScreen({super.key, this.note, this.initialCategory});
+  const EditorScreen({
+    super.key,
+    this.note,
+    this.initialCategory,
+    this.initialTags,
+  });
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -90,7 +96,9 @@ class _EditorScreenState extends State<EditorScreen> {
       _quillController = quill.QuillController.basic();
       _backgroundColor = 0xFFFFFFFF; // Standard: Weiß
       _isPinned = false;
-      _tags = widget.initialCategory != null ? [widget.initialCategory!] : [];
+      _tags = (widget.initialTags != null && widget.initialTags!.isNotEmpty)
+          ? List<String>.from(widget.initialTags!)
+          : (widget.initialCategory != null ? [widget.initialCategory!] : []);
       _fontFamily = 'Standard';
       _fontSizeMultiplier = 1.0;
       _reminderAt = null;

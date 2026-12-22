@@ -323,41 +323,61 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
   }
 
+  Future<String?> _pickCroppedStoredImage() async {
+    final picker = ImagePicker();
+    final imgFile = await picker.pickImage(source: ImageSource.gallery);
+    if (imgFile == null) return null;
+
+    String imagePath = imgFile.path;
+    if (!kIsWeb) {
+      final appDir = await getApplicationDocumentsDirectory();
+      final fileName =
+          '${DateTime.now().millisecondsSinceEpoch}_${imgFile.path.split(RegExp(r"[\\/]")).last}';
+      final localFile = await File(
+        imgFile.path,
+      ).copy('${appDir.path}/$fileName');
+      imagePath = localFile.path;
+    }
+
+    if (mounted) {
+      final croppedResult = await ImageCropDialog.show(context, imagePath);
+      if (croppedResult != null) {
+        imagePath = croppedResult;
+      }
+    }
+
+    if (imagePath.startsWith('data:image/')) {
+      imagePath = await MarkdownImageStore.saveDataUrl(imagePath);
+    } else if (imagePath.startsWith('blob:')) {
+      final res = await http.get(Uri.parse(imagePath));
+      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+        final dataUrl = 'data:image/jpeg;base64,${base64Encode(res.bodyBytes)}';
+        imagePath = await MarkdownImageStore.saveDataUrl(dataUrl);
+      }
+    }
+    return imagePath;
+  }
+
+  List<String> _getDocumentParagraphs() {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return const [];
+    return text.split(RegExp(r'\n{2,}'));
+  }
+
+  int _getCursorParagraphIndex() {
+    final text = _textController.text;
+    if (text.trim().isEmpty) return 0;
+    final sel = _textController.selection;
+    final offset = sel.isValid ? sel.baseOffset.clamp(0, text.length) : text.length;
+    final beforeCursor = text.substring(0, offset).trimLeft();
+    if (beforeCursor.isEmpty) return 0;
+    return RegExp(r'\n{2,}').allMatches(beforeCursor).length;
+  }
+
   Future<void> _pickAndStartFloatingFrame() async {
     try {
-      final picker = ImagePicker();
-      final imgFile = await picker.pickImage(source: ImageSource.gallery);
-      if (imgFile == null) return;
-
-      String imagePath = imgFile.path;
-      if (!kIsWeb) {
-        final appDir = await getApplicationDocumentsDirectory();
-        final fileName =
-            '${DateTime.now().millisecondsSinceEpoch}_${imgFile.path.split(RegExp(r"[\\/]")).last}';
-        final localFile = await File(
-          imgFile.path,
-        ).copy('${appDir.path}/$fileName');
-        imagePath = localFile.path;
-      }
-
-      if (mounted) {
-        final croppedResult = await ImageCropDialog.show(context, imagePath);
-        if (croppedResult != null) {
-          imagePath = croppedResult;
-        }
-      }
-
-      if (imagePath.startsWith('data:image/')) {
-        imagePath = await MarkdownImageStore.saveDataUrl(imagePath);
-      } else if (imagePath.startsWith('blob:')) {
-        final res = await http.get(Uri.parse(imagePath));
-        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-          final dataUrl =
-              'data:image/jpeg;base64,${base64Encode(res.bodyBytes)}';
-          imagePath = await MarkdownImageStore.saveDataUrl(dataUrl);
-        }
-      }
-
+      final imagePath = await _pickCroppedStoredImage();
+      if (imagePath == null) return;
       if (mounted) {
         setState(() {
           _floatingImageSource = imagePath;
@@ -375,29 +395,47 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   void _fixFloatingFrame({
     required ImageFloatAlign align,
     required double width,
-    required double verticalFraction,
+    required int paragraphIndex,
+    required String caption,
+    String? secondImageSource,
+    String? secondCaption,
   }) {
     final source = _floatingImageSource;
     if (source == null) return;
 
-    final directive = FloatingImageSpec(
-      alt: 'Bild',
-      source: source,
-      align: align,
-      width: width,
-    ).toMarkdown();
+    final String directive;
+    if (secondImageSource != null && secondImageSource.isNotEmpty) {
+      directive = FloatingImageSpec.buildTwoColumnGallery(
+        source1: source,
+        caption1: caption,
+        source2: secondImageSource,
+        caption2: secondCaption ?? '',
+      );
+    } else {
+      directive = FloatingImageSpec(
+        alt: caption.isEmpty ? 'Bild' : caption,
+        source: source,
+        align: align,
+        width: width,
+      ).toMarkdown();
+    }
 
     final current = _textController.text;
     String updated;
     if (current.trim().isEmpty) {
       updated = '$directive\n\n';
     } else {
-      // Absatz-Grenzen bestimmen und passend zur vertikalen Drop-Position einfügen
-      final paragraphs = current.split(RegExp(r'\n{2,}'));
-      final targetIndex = (verticalFraction * paragraphs.length)
-          .floor()
-          .clamp(0, paragraphs.length - 1);
-      paragraphs[targetIndex] = '$directive\n${paragraphs[targetIndex]}';
+      final paragraphs = current.trim().split(RegExp(r'\n{2,}'));
+      if (paragraphIndex >= paragraphs.length) {
+        paragraphs.add(directive);
+      } else {
+        final safeIdx = paragraphIndex.clamp(0, paragraphs.length - 1);
+        if (secondImageSource != null && secondImageSource.isNotEmpty) {
+          paragraphs.insert(safeIdx, directive);
+        } else {
+          paragraphs[safeIdx] = '$directive\n${paragraphs[safeIdx]}';
+        }
+      }
       updated = paragraphs.join('\n\n');
     }
 
@@ -415,8 +453,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Bildrahmen fixiert – Text fließt jetzt um das Bild!'),
+        SnackBar(
+          content: Text(
+            secondImageSource != null
+                ? '2-Bilder-Galerie am gewählten Absatz eingefügt!'
+                : 'Bildrahmen an Absatz ${paragraphIndex + 1} fixiert!',
+          ),
         ),
       );
     }
@@ -872,6 +914,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                     if (_floatingImageSource != null)
                       FloatingImageOverlay(
                         imageSource: _floatingImageSource!,
+                        paragraphs: _getDocumentParagraphs(),
+                        initialParagraphIndex: _getCursorParagraphIndex(),
+                        onPickSecondImage: _pickCroppedStoredImage,
                         onCancel: () =>
                             setState(() => _floatingImageSource = null),
                         onFix: _fixFloatingFrame,

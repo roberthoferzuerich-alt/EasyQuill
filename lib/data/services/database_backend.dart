@@ -9,6 +9,7 @@ abstract class DatabaseBackend {
   Future<void> replaceAllNotes(List<NoteModel> notes);
   Stream<List<NoteModel>> get notesStream;
 
+  Future<String> getStoragePath();
   Future<void> createBackup(String targetPath);
   Future<Uint8List> getBackupBytes();
   Future<String> getBackupsDirectoryPath();

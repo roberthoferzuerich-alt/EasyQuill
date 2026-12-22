@@ -1,12 +1,13 @@
-# EasyQuill v1.4.0 🪶
+# EasyQuill v1.5.0 🪶
 
-Neues Funktions-Release von **EasyQuill** mit **fliegendem Bildrahmen und echtem Textumfluss** im Markdown-Editor.
+Neues Funktions-Release von **EasyQuill** mit dem **Geschichten-Reiter (Zoe & Jil)**, dem **Speicherort-Footer** in der Übersicht sowie **exakter Bildpositionierung & 2er-Bildergalerie** im Markdown-Editor.
 
-## ✨ Neuerungen in v1.4.0
+## ✨ Neuerungen in v1.5.0
 
-- 🖼️ **Fliegender Bildrahmen (Textumfluss):** Neues Icon direkt in AppBar und Markdown-Toolbar – Bild auswählen, frei über das Dokument ziehen, per Eck-Griff skalieren und mit **„Fixieren“** verankern.
-- 📰 **Echter Magazin-Textumfluss:** In der Markdown-Vorschau fließt der Text sauber seitlich neben dem Bildrahmen entlang und darunter wieder über die volle Breite weiter (*Links*, *Rechts* oder *Zentriert*).
-- 🌐 **CSS-Textumfluss im HTML-Export:** Beim Export als HTML werden fixierte Bildrahmen automatisch als echtes CSS-`float` umgesetzt.
+- 📖 **Reiter „Geschichten“ mit Links zu Zoe & Jil:** Neuer Hauptreiter direkt neben „Alle“ mit Unter-Links für *Alle Geschichten*, *Zoe* und *Jil*. Filtert automatisch nach Tags, Titel und Notiztext und vergibt beim Erstellen neuer Geschichten direkt die passenden Tags.
+- 📁 **Speicherort-Footer in der Übersicht:** Zeigt am unteren Rand des Startbildschirms dauerhaft den aktuellen Speicherpfad der gespeicherten Dateien (inkl. Tooltip & 1-Klick-Kopieren).
+- 🎯 **Exakte Bildpositionierung & Bildunterschriften:** Beim fliegenden Bildrahmen lässt sich jetzt gezielt der Absatz wählen, vor dem das Bild verankert wird – inklusive kursiver Bildunterschrift.
+- 🖼️ **2-Bilder-Galerie nebeneinander:** Zwei Bilder lassen sich im Markdown-Editor mit einem Klick als sauber ausgerichtete 2-Spalten-Tabelle mit Bildunterschriften einfügen.
 
 ## 📲 Installation (Android)
 

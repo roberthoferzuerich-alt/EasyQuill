@@ -65,6 +65,9 @@ class FakeDatabaseBackend implements DatabaseBackend {
   }
 
   @override
+  Future<String> getStoragePath() async => '/tmp/default.isar';
+
+  @override
   Future<void> createBackup(String targetPath) async {}
 
   @override

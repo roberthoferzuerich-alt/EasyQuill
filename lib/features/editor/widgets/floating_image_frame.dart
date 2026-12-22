@@ -7,8 +7,8 @@ import '../../../data/services/markdown_image_store.dart';
 
 enum ImageFloatAlign { left, right, center }
 
-/// Beschreibt ein im Markdown verankertes Bild mit optionalem Textumfluss:
-/// `![Bild|float=left,width=220](eqimg://bild_...)`
+/// Beschreibt ein im Markdown verankertes Bild mit optionalem Textumfluss & Bildunterschrift:
+/// `![Das weiße Einhorn|float=left,width=220](eqimg://bild_...)`
 class FloatingImageSpec {
   final String alt;
   final String source;
@@ -26,6 +26,9 @@ class FloatingImageSpec {
     r'!\[([^\|\]]*)\|([^\]]*)\]\(([^)]+)\)',
   );
 
+  bool get hasCaption =>
+      alt.trim().isNotEmpty && alt.trim().toLowerCase() != 'bild';
+
   String get alignToken => switch (align) {
     ImageFloatAlign.left => 'left',
     ImageFloatAlign.right => 'right',
@@ -33,8 +36,32 @@ class FloatingImageSpec {
   };
 
   String toMarkdown() {
-    final cleanAlt = alt.trim().isEmpty ? 'Bild' : alt.trim();
+    final cleanAlt = alt.trim().isEmpty
+        ? 'Bild'
+        : alt.trim().replaceAll('|', ' ').replaceAll(']', '');
     return '![$cleanAlt|float=$alignToken,width=${width.round()}]($source)';
+  }
+
+  /// Erzeugt eine sauber formatierte 2-Spalten-Bildergalerie mit optionalen Bildunterschriften.
+  static String buildTwoColumnGallery({
+    required String source1,
+    required String caption1,
+    required String source2,
+    required String caption2,
+  }) {
+    final c1 = caption1.trim();
+    final c2 = caption2.trim();
+    final hasAnyCaption = c1.isNotEmpty || c2.isNotEmpty;
+    final sb = StringBuffer()
+      ..writeln('| Bild 1 | Bild 2 |')
+      ..writeln('| :---: | :---: |')
+      ..writeln('| ![Bild]($source1) | ![Bild]($source2) |');
+    if (hasAnyCaption) {
+      sb.writeln(
+        '| ${c1.isNotEmpty ? '*$c1*' : ''} | ${c2.isNotEmpty ? '*$c2*' : ''} |',
+      );
+    }
+    return sb.toString().trimRight();
   }
 
   static FloatingImageSpec? tryParseLine(String line) {
@@ -82,40 +109,54 @@ class FloatingImageSpec {
     );
   }
 
-  /// Wandelt alle `![Alt|float=...,width=...](src)` im Markdown in HTML-`<img>`
+  /// Wandelt alle `![Alt|float=...,width=...](src)` im Markdown in HTML-`<img>`/`<figure>`
   /// mit echtem CSS-`float` um (für den HTML-Export).
   static String replaceWithHtmlFloats(String markdown) {
     return markdown.replaceAllMapped(floatMarkdownRegex, (m) {
       final spec = fromMatch(m);
       final w = spec.width.round();
-      final style = switch (spec.align) {
+      final boxStyle = switch (spec.align) {
         ImageFloatAlign.left =>
-          'float: left; width: ${w}px; max-width: 55%; margin: 4px 16px 12px 0; border-radius: 8px;',
+          'float: left; width: ${w}px; max-width: 55%; margin: 4px 16px 12px 0;',
         ImageFloatAlign.right =>
-          'float: right; width: ${w}px; max-width: 55%; margin: 4px 0 12px 16px; border-radius: 8px;',
+          'float: right; width: ${w}px; max-width: 55%; margin: 4px 0 12px 16px;',
         ImageFloatAlign.center =>
-          'display: block; width: ${w}px; max-width: 100%; margin: 12px auto; border-radius: 8px;',
+          'display: block; width: ${w}px; max-width: 100%; margin: 12px auto;',
       };
-      return '<img src="${spec.source}" alt="${spec.alt}" style="$style" />';
+      if (spec.hasCaption) {
+        return '<figure style="$boxStyle text-align: center;">'
+            '<img src="${spec.source}" alt="${spec.alt}" style="width: 100%; border-radius: 8px; display: block;" />'
+            '<figcaption style="font-style: italic; font-size: 0.9em; margin-top: 4px; color: #555;">${spec.alt}</figcaption>'
+            '</figure>';
+      }
+      return '<img src="${spec.source}" alt="${spec.alt}" style="$boxStyle border-radius: 8px;" />';
     });
   }
 }
 
-/// Frei beweglicher, skalierbarer Bildrahmen über dem Dokument.
-/// Beim Tippen auf „Fixieren“ wird die gewünschte Ausrichtung (Links/Rechts/Zentriert),
-/// Breite und vertikale Position (0.0–1.0) zurückgegeben.
+/// Frei beweglicher, skalierbarer Bildrahmen über dem Dokument mit exakter
+/// Absatz-Auswahl, Bildunterschrift und optionaler 2-Bilder-Galerie.
 class FloatingImageOverlay extends StatefulWidget {
   final String imageSource;
+  final List<String> paragraphs;
+  final int initialParagraphIndex;
+  final Future<String?> Function()? onPickSecondImage;
   final VoidCallback onCancel;
   final void Function({
     required ImageFloatAlign align,
     required double width,
-    required double verticalFraction,
+    required int paragraphIndex,
+    required String caption,
+    String? secondImageSource,
+    String? secondCaption,
   }) onFix;
 
   const FloatingImageOverlay({
     super.key,
     required this.imageSource,
+    this.paragraphs = const [],
+    this.initialParagraphIndex = 0,
+    this.onPickSecondImage,
     required this.onCancel,
     required this.onFix,
   });
@@ -125,13 +166,30 @@ class FloatingImageOverlay extends StatefulWidget {
 }
 
 class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
-  Offset _position = const Offset(24, 48);
+  Offset _position = const Offset(24, 140);
   double _frameWidth = 200;
   ImageFloatAlign _align = ImageFloatAlign.left;
-  bool _manualAlignSelected = false;
+  late int _selectedParagraphIndex;
+  final TextEditingController _captionController = TextEditingController();
+  final TextEditingController _secondCaptionController =
+      TextEditingController();
+  String? _secondImageSource;
 
-  Widget _buildImagePreview() {
-    final source = widget.imageSource;
+  @override
+  void initState() {
+    super.initState();
+    final maxIdx = widget.paragraphs.length; // maxIdx == "Am Ende"
+    _selectedParagraphIndex = widget.initialParagraphIndex.clamp(0, maxIdx);
+  }
+
+  @override
+  void dispose() {
+    _captionController.dispose();
+    _secondCaptionController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildImagePreview(String source) {
     if (source.startsWith(MarkdownImageStore.schemePrefix) ||
         source.startsWith('data:image/')) {
       final bytes = MarkdownImageStore.resolveBytesSync(source);
@@ -150,29 +208,50 @@ class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
     );
   }
 
-  String _alignLabel(ImageFloatAlign align) => switch (align) {
-    ImageFloatAlign.left => 'Links (Text fließt rechts)',
-    ImageFloatAlign.right => 'Rechts (Text fließt links)',
-    ImageFloatAlign.center => 'Zentriert (Block)',
-  };
+  String _paragraphPreviewLabel(int idx) {
+    if (idx >= widget.paragraphs.length) {
+      return 'Am Ende des Dokuments';
+    }
+    final cleaned = widget.paragraphs[idx]
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final shortText = cleaned.length > 36
+        ? '${cleaned.substring(0, 36)}…'
+        : cleaned;
+    return 'Absatz ${idx + 1}: ${shortText.isEmpty ? '(leer)' : shortText}';
+  }
+
+  Future<void> _addSecondImage() async {
+    final picker = widget.onPickSecondImage;
+    if (picker == null) return;
+    final second = await picker();
+    if (second != null && mounted) {
+      setState(() {
+        _secondImageSource = second;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final totalOptions = widget.paragraphs.length + 1;
+    final isTwoColumn = _secondImageSource != null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
         final maxH = constraints.maxHeight;
         final clampedWidth = _frameWidth
-            .clamp(110.0, math.min(340.0, maxW - 32))
+            .clamp(120.0, math.min(340.0, maxW - 32))
             .toDouble();
         final frameHeight = clampedWidth * 0.72;
+        final minTop = math.min(148.0, maxH * 0.35);
         final dx = _position.dx
             .clamp(8.0, math.max(8.0, maxW - clampedWidth - 8))
             .toDouble();
         final dy = _position.dy
-            .clamp(56.0, math.max(56.0, maxH - frameHeight - 64))
+            .clamp(minTop, math.max(minTop, maxH - frameHeight - 16))
             .toDouble();
 
         return Stack(
@@ -184,101 +263,240 @@ class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
               ),
             ),
 
-            // Obere Steuerleiste für den fliegenden Rahmen
+            // Obere Steuerleiste: Ziel-Absatz, Ausrichtung, Bildunterschrift & Fixieren
             Positioned(
               top: 8,
               left: 12,
               right: 12,
               child: Material(
-                elevation: 4,
+                elevation: 5,
                 borderRadius: BorderRadius.circular(14),
                 color: colorScheme.surface,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    alignment: WrapAlignment.spaceBetween,
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Zeile 1: Ziel-Absatz exakt wählen
                       Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.open_with,
+                            Icons.place_outlined,
                             size: 18,
                             color: colorScheme.primary,
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            _alignLabel(_align),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12.5,
+                          Expanded(
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<int>(
+                                key: const Key('floating_frame_paragraph_dropdown'),
+                                isExpanded: true,
+                                isDense: true,
+                                value: _selectedParagraphIndex.clamp(
+                                  0,
+                                  totalOptions - 1,
+                                ),
+                                items: List.generate(totalOptions, (idx) {
+                                  return DropdownMenuItem<int>(
+                                    value: idx,
+                                    child: Text(
+                                      _paragraphPreviewLabel(idx),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                  );
+                                }),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(
+                                      () => _selectedParagraphIndex = val,
+                                    );
+                                  }
+                                },
+                              ),
                             ),
                           ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Einen Absatz nach oben',
+                            icon: const Icon(Icons.keyboard_arrow_up, size: 20),
+                            onPressed: _selectedParagraphIndex > 0
+                                ? () => setState(
+                                    () => _selectedParagraphIndex--,
+                                  )
+                                : null,
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Einen Absatz nach unten',
+                            icon: const Icon(
+                              Icons.keyboard_arrow_down,
+                              size: 20,
+                            ),
+                            onPressed:
+                                _selectedParagraphIndex < totalOptions - 1
+                                ? () => setState(
+                                    () => _selectedParagraphIndex++,
+                                  )
+                                : null,
+                          ),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      // Zeile 2: Ausrichtung + 2 Bilder nebeneinander + Aktionen
                       Wrap(
-                        spacing: 4,
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
                         children: [
-                          ChoiceChip(
-                            label: const Text('Links', style: TextStyle(fontSize: 11.5)),
-                            visualDensity: VisualDensity.compact,
-                            selected: _align == ImageFloatAlign.left,
-                            onSelected: (_) => setState(() {
-                              _align = ImageFloatAlign.left;
-                              _manualAlignSelected = true;
-                              _position = Offset(16, dy);
-                            }),
+                          Wrap(
+                            spacing: 4,
+                            children: [
+                              ChoiceChip(
+                                label: const Text(
+                                  'Links',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                selected:
+                                    !isTwoColumn &&
+                                    _align == ImageFloatAlign.left,
+                                onSelected: (_) => setState(() {
+                                  _secondImageSource = null;
+                                  _align = ImageFloatAlign.left;
+                                  _position = Offset(16, dy);
+                                }),
+                              ),
+                              ChoiceChip(
+                                label: const Text(
+                                  'Zentriert',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                selected:
+                                    !isTwoColumn &&
+                                    _align == ImageFloatAlign.center,
+                                onSelected: (_) => setState(() {
+                                  _secondImageSource = null;
+                                  _align = ImageFloatAlign.center;
+                                  _position = Offset(
+                                    (maxW - clampedWidth) / 2,
+                                    dy,
+                                  );
+                                }),
+                              ),
+                              ChoiceChip(
+                                label: const Text(
+                                  'Rechts',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                selected:
+                                    !isTwoColumn &&
+                                    _align == ImageFloatAlign.right,
+                                onSelected: (_) => setState(() {
+                                  _secondImageSource = null;
+                                  _align = ImageFloatAlign.right;
+                                  _position = Offset(
+                                    maxW - clampedWidth - 16,
+                                    dy,
+                                  );
+                                }),
+                              ),
+                              if (widget.onPickSecondImage != null)
+                                ActionChip(
+                                  avatar: Icon(
+                                    Icons.view_column_outlined,
+                                    size: 16,
+                                    color: isTwoColumn
+                                        ? colorScheme.primary
+                                        : null,
+                                  ),
+                                  label: Text(
+                                    isTwoColumn
+                                        ? '2. Bild ändern'
+                                        : '+ 2. Bild daneben',
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: _addSecondImage,
+                                ),
+                            ],
                           ),
-                          ChoiceChip(
-                            label: const Text('Zentriert', style: TextStyle(fontSize: 11.5)),
-                            visualDensity: VisualDensity.compact,
-                            selected: _align == ImageFloatAlign.center,
-                            onSelected: (_) => setState(() {
-                              _align = ImageFloatAlign.center;
-                              _manualAlignSelected = true;
-                              _position = Offset((maxW - clampedWidth) / 2, dy);
-                            }),
-                          ),
-                          ChoiceChip(
-                            label: const Text('Rechts', style: TextStyle(fontSize: 11.5)),
-                            visualDensity: VisualDensity.compact,
-                            selected: _align == ImageFloatAlign.right,
-                            onSelected: (_) => setState(() {
-                              _align = ImageFloatAlign.right;
-                              _manualAlignSelected = true;
-                              _position = Offset(maxW - clampedWidth - 16, dy);
-                            }),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: widget.onCancel,
+                                child: const Text('Abbrechen'),
+                              ),
+                              const SizedBox(width: 4),
+                              FilledButton.icon(
+                                key: const Key('floating_frame_fix_button'),
+                                onPressed: () {
+                                  widget.onFix(
+                                    align: _align,
+                                    width: clampedWidth,
+                                    paragraphIndex: _selectedParagraphIndex,
+                                    caption: _captionController.text.trim(),
+                                    secondImageSource: _secondImageSource,
+                                    secondCaption: _secondCaptionController.text
+                                        .trim(),
+                                  );
+                                },
+                                icon: const Icon(Icons.push_pin, size: 16),
+                                label: const Text('Fixieren'),
+                              ),
+                            ],
                           ),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      // Zeile 3: Optionale Bildunterschrift(en)
                       Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          TextButton(
-                            onPressed: widget.onCancel,
-                            child: const Text('Abbrechen'),
+                          Expanded(
+                            child: TextField(
+                              key: const Key('floating_frame_caption_field'),
+                              controller: _captionController,
+                              style: const TextStyle(fontSize: 12.5),
+                              decoration: InputDecoration(
+                                hintText: isTwoColumn
+                                    ? 'Bildunterschrift Bild 1 (optional)'
+                                    : 'Bildunterschrift (optional, z. B. Einhorn im Wald)',
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            ),
                           ),
-                          const SizedBox(width: 4),
-                          FilledButton.icon(
-                            key: const Key('floating_frame_fix_button'),
-                            onPressed: () {
-                              final usableH = math.max(1.0, maxH - 120.0);
-                              final frac = ((dy - 56.0) / usableH).clamp(0.0, 1.0);
-                              widget.onFix(
-                                align: _align,
-                                width: clampedWidth,
-                                verticalFraction: frac,
-                              );
-                            },
-                            icon: const Icon(Icons.push_pin, size: 16),
-                            label: const Text('Fixieren'),
-                          ),
+                          if (isTwoColumn) ...[
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _secondCaptionController,
+                                style: const TextStyle(fontSize: 12.5),
+                                decoration: InputDecoration(
+                                  hintText: 'Bildunterschrift Bild 2 (optional)',
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -291,30 +509,22 @@ class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
             Positioned(
               left: dx,
               top: dy,
-              width: clampedWidth,
+              width: isTwoColumn ? math.min(maxW - 32, clampedWidth * 1.6) : clampedWidth,
               height: frameHeight,
               child: GestureDetector(
                 key: const Key('floating_frame_draggable'),
                 onPanUpdate: (details) {
                   setState(() {
+                    final activeW = isTwoColumn
+                        ? math.min(maxW - 32, clampedWidth * 1.6)
+                        : clampedWidth;
                     final nextX = (dx + details.delta.dx)
-                        .clamp(8.0, math.max(8.0, maxW - clampedWidth - 8))
+                        .clamp(8.0, math.max(8.0, maxW - activeW - 8))
                         .toDouble();
                     final nextY = (dy + details.delta.dy)
-                        .clamp(56.0, math.max(56.0, maxH - frameHeight - 64))
+                        .clamp(minTop, math.max(minTop, maxH - frameHeight - 16))
                         .toDouble();
                     _position = Offset(nextX, nextY);
-
-                    if (!_manualAlignSelected) {
-                      final centerX = nextX + clampedWidth / 2;
-                      if (centerX < maxW * 0.36) {
-                        _align = ImageFloatAlign.left;
-                      } else if (centerX > maxW * 0.64) {
-                        _align = ImageFloatAlign.right;
-                      } else {
-                        _align = ImageFloatAlign.center;
-                      }
-                    }
                   });
                 },
                 child: Material(
@@ -332,7 +542,20 @@ class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        _buildImagePreview(),
+                        if (isTwoColumn)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildImagePreview(widget.imageSource),
+                              ),
+                              const VerticalDivider(width: 2, thickness: 2),
+                              Expanded(
+                                child: _buildImagePreview(_secondImageSource!),
+                              ),
+                            ],
+                          )
+                        else
+                          _buildImagePreview(widget.imageSource),
                         // Info-Pill oben links
                         Positioned(
                           top: 6,
@@ -347,7 +570,9 @@ class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              'Ziehen • ${clampedWidth.round()} px',
+                              isTwoColumn
+                                  ? '2 Bilder nebeneinander'
+                                  : 'Ziehen • ${clampedWidth.round()} px',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,
@@ -357,34 +582,35 @@ class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
                           ),
                         ),
                         // Skalier-Griff unten rechts
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onPanUpdate: (details) {
-                              setState(() {
-                                _frameWidth = (_frameWidth + details.delta.dx)
-                                    .clamp(110.0, math.min(340.0, maxW - 32));
-                              });
-                            },
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary,
-                                borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(10),
+                        if (!isTwoColumn)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanUpdate: (details) {
+                                setState(() {
+                                  _frameWidth = (_frameWidth + details.delta.dx)
+                                      .clamp(120.0, math.min(340.0, maxW - 32));
+                                });
+                              },
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primary,
+                                  borderRadius: const BorderRadius.only(
+                                    topLeft: Radius.circular(10),
+                                  ),
                                 ),
-                              ),
-                              child: Icon(
-                                Icons.open_in_full,
-                                size: 16,
-                                color: colorScheme.onPrimary,
+                                child: Icon(
+                                  Icons.open_in_full,
+                                  size: 16,
+                                  color: colorScheme.onPrimary,
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -399,7 +625,7 @@ class _FloatingImageOverlayState extends State<FloatingImageOverlay> {
 }
 
 /// Rendert Markdown inkl. echtem Magazin-Textumfluss um fixierte Bildrahmen
-/// (`![Bild|float=left,width=220](...)` und `float=right`).
+/// (`![Bildunterschrift|float=left,width=220](...)` und `float=right`).
 class WrappingMarkdownPreview extends StatelessWidget {
   final String data;
   final MarkdownStyleSheet styleSheet;
@@ -415,6 +641,27 @@ class WrappingMarkdownPreview extends StatelessWidget {
     required this.textColor,
     required this.fontSize,
   });
+
+  Widget _buildCaptionedImage(FloatingImageSpec spec) {
+    final img = imageBuilder(Uri.parse(spec.source), null, spec.alt);
+    if (!spec.hasCaption) return img;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        img,
+        const SizedBox(height: 4),
+        Text(
+          spec.alt,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontStyle: FontStyle.italic,
+            fontSize: math.max(11.5, fontSize - 2),
+            color: textColor.withValues(alpha: 0.78),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -454,10 +701,7 @@ class WrappingMarkdownPreview extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SizedBox(
-                  width: spec.width,
-                  child: imageBuilder(Uri.parse(spec.source), null, spec.alt),
-                ),
+                SizedBox(width: spec.width, child: _buildCaptionedImage(spec)),
                 if (block.markdownText.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Align(
@@ -480,7 +724,7 @@ class WrappingMarkdownPreview extends StatelessWidget {
           child: _TextWrapAroundImage(
             spec: spec,
             text: block.markdownText,
-            imageWidget: imageBuilder(Uri.parse(spec.source), null, spec.alt),
+            imageWidget: _buildCaptionedImage(spec),
             textStyle: TextStyle(
               color: textColor,
               fontSize: fontSize,
@@ -513,7 +757,6 @@ class WrappingMarkdownPreview extends StatelessWidget {
       if (spec != null) {
         flushBuffer();
         i++;
-        // Nachfolgenden Text-Absatz (bis zur nächsten Überschrift/Float/Trennlinie) einsammeln
         final wrapLines = <String>[];
         while (i < lines.length) {
           final l = lines[i];
@@ -576,10 +819,10 @@ class _TextWrapAroundImage extends StatelessWidget {
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth;
         final imgWidth = math.min(spec.width, totalWidth * 0.52);
-        final estimatedImgHeight = imgWidth * 0.75 + 12;
+        final estimatedImgHeight =
+            imgWidth * 0.75 + (spec.hasCaption ? 34 : 12);
         final sideWidth = math.max(80.0, totalWidth - imgWidth - gap);
 
-        // Berechne Umbruch-Position neben dem Bild
         final painter = TextPainter(
           text: TextSpan(text: text, style: textStyle),
           textDirection: Directionality.of(context),
@@ -591,7 +834,6 @@ class _TextWrapAroundImage extends StatelessWidget {
             Offset(sideWidth, estimatedImgHeight),
           );
           var idx = pos.offset.clamp(0, text.length);
-          // Auf Wortgrenze zurückgehen, damit kein Wort zerrissen wird
           if (idx > 0 && idx < text.length) {
             final lastSpace = text.lastIndexOf(RegExp(r'\s'), idx);
             if (lastSpace > 0) {

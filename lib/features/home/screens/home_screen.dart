@@ -44,6 +44,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const String _storiesCategory = 'Geschichten';
+  static const List<String> _storyLinks = ['Zoe', 'Jil'];
+
   final DatabaseService _databaseService = DatabaseService();
   bool _isGridView = true; // Status für die aktuelle Ansicht
 
@@ -53,7 +56,14 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<int> _selectedNoteIds = {};
   List<NoteModel> _latestVisibleNotes = [];
   int _selectedCategoryIndex = 0;
-  List<String> _categories = ['Alle', 'Privatleben', 'Einkaufen'];
+  String? _selectedStoryLink;
+  List<String> _categories = [
+    'Alle',
+    _storiesCategory,
+    'Privatleben',
+    'Einkaufen',
+  ];
+  String _storagePath = '';
   NoteSortMode _sortMode = NoteSortMode.updatedAtDesc;
   String _dateFormat = 'DD.MM.YYYY';
 
@@ -63,7 +73,70 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadPreferences();
+    _loadStoragePath();
     _notesStream = _databaseService.listenToNotes();
+  }
+
+  List<String> _buildCategoriesList(List<String>? savedCategories) {
+    final base = List<String>.from(
+      savedCategories ?? const ['Privatleben', 'Einkaufen'],
+    );
+    base.remove('Alle');
+    base.remove(_storiesCategory);
+    return ['Alle', _storiesCategory, ...base];
+  }
+
+  bool get _isStoriesSelected =>
+      _selectedCategoryIndex >= 0 &&
+      _selectedCategoryIndex < _categories.length &&
+      _categories[_selectedCategoryIndex] == _storiesCategory;
+
+  List<String> _initialTagsForNewNote() {
+    if (_selectedCategoryIndex == 0) return [];
+    final selectedCat = _categories[_selectedCategoryIndex];
+    if (selectedCat == _storiesCategory && _selectedStoryLink != null) {
+      return [_storiesCategory, _selectedStoryLink!];
+    }
+    return [selectedCat];
+  }
+
+  bool _noteMatchesStoryName(NoteModel note, String name) {
+    final lowerName = name.toLowerCase();
+    if (note.tags.any((t) => t.toLowerCase() == lowerName)) {
+      return true;
+    }
+    final pattern = RegExp(
+      r'\b' + RegExp.escape(name) + r's?\b',
+      caseSensitive: false,
+    );
+    if (pattern.hasMatch(note.title)) return true;
+    if (note.isMarkdown && pattern.hasMatch(note.markdownText)) return true;
+    if (!note.isMarkdown && pattern.hasMatch(note.contentJson)) return true;
+    return false;
+  }
+
+  bool _matchesCategoryFilter(NoteModel note) {
+    if (_selectedCategoryIndex == 0) return true;
+    final selectedCat = _categories[_selectedCategoryIndex];
+    if (selectedCat == _storiesCategory) {
+      if (_selectedStoryLink != null) {
+        return _noteMatchesStoryName(note, _selectedStoryLink!);
+      }
+      final tagsLower = note.tags.map((t) => t.toLowerCase()).toSet();
+      return tagsLower.contains(_storiesCategory.toLowerCase()) ||
+          _storyLinks.any((name) => _noteMatchesStoryName(note, name));
+    }
+    return note.tags.contains(selectedCat);
+  }
+
+  Future<void> _loadStoragePath() async {
+    try {
+      final path = await DatabaseService.getStoragePath();
+      if (!mounted) return;
+      setState(() {
+        _storagePath = path;
+      });
+    } catch (_) {}
   }
 
   // Lädt alle gespeicherten Einstellungen gebündelt beim Start
@@ -72,10 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     final savedIndex = prefs.getInt('sortMode') ?? 0;
     final savedCategories = prefs.getStringList('user_categories');
-    final newCategories = [
-      'Alle',
-      ...(savedCategories ?? ['Privatleben', 'Einkaufen']),
-    ];
+    final newCategories = _buildCategoriesList(savedCategories);
     setState(() {
       _isGridView = prefs.getBool('isGridView') ?? true;
       _dateFormat = prefs.getString('dateFormat') ?? 'DD.MM.YYYY';
@@ -85,6 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _categories = newCategories;
       if (_selectedCategoryIndex >= _categories.length) {
         _selectedCategoryIndex = 0;
+        _selectedStoryLink = null;
       }
     });
   }
@@ -142,14 +213,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     final savedCategories = prefs.getStringList('user_categories');
-    final updatedCategories = [
-      'Alle',
-      ...(savedCategories ?? ['Privatleben', 'Einkaufen']),
-    ];
+    final updatedCategories = _buildCategoriesList(savedCategories);
     setState(() {
       _categories = updatedCategories;
       if (_selectedCategoryIndex >= _categories.length) {
         _selectedCategoryIndex = 0;
+        _selectedStoryLink = null;
       }
     });
   }
@@ -515,6 +584,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           _buildCategoryList(),
+          if (_isStoriesSelected) _buildStoriesSubBar(),
           Expanded(
             child: StreamBuilder<List<NoteModel>>(
               stream: _notesStream,
@@ -533,15 +603,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     .toList();
 
                 // 1. Notizen nach gewählter Kategorie filtern und Liste kopieren
-                final notes = _selectedCategoryIndex == 0
-                    ? List<NoteModel>.from(allNotes)
-                    : allNotes
-                          .where(
-                            (n) => n.tags.contains(
-                              _categories[_selectedCategoryIndex],
-                            ),
-                          )
-                          .toList();
+                final notes = allNotes.where(_matchesCategoryFilter).toList();
 
                 // 2. Notizen sortieren
                 notes.sort((a, b) {
@@ -577,6 +639,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Text(
                       _selectedCategoryIndex == 0
                           ? 'Keine Notizen vorhanden.\nTippe auf das +, um eine zu erstellen!'
+                          : _isStoriesSelected && _selectedStoryLink != null
+                          ? 'Keine Geschichten für $_selectedStoryLink vorhanden.\nTippe auf +, um eine neue Geschichte zu starten!'
                           : 'Keine Notizen in dieser Kategorie.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.grey, fontSize: 16),
@@ -685,6 +749,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           ),
+          _buildStorageFooter(),
         ],
       ),
       // Der schwebende Plus-Button zum Erstellen einer neuen Notiz
@@ -863,13 +928,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openQuillEditor() {
+    final initialTags = _initialTagsForNewNote();
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => EditorScreen(
-          initialCategory: _selectedCategoryIndex != 0
-              ? _categories[_selectedCategoryIndex]
-              : null,
+          initialCategory: initialTags.isNotEmpty ? initialTags.first : null,
+          initialTags: initialTags.isNotEmpty ? initialTags : null,
         ),
       ),
     ).then((_) => _loadCategories());
@@ -882,9 +947,7 @@ class _HomeScreenState extends State<HomeScreen> {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       isMarkdown: true,
-      tags: _selectedCategoryIndex != 0
-          ? [_categories[_selectedCategoryIndex]]
-          : [],
+      tags: _initialTagsForNewNote(),
     );
     Navigator.push(
       context,
@@ -904,15 +967,28 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: _categories.length,
         itemBuilder: (context, index) {
           final isSelected = _selectedCategoryIndex == index;
+          final categoryName = _categories[index];
           return Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: ChoiceChip(
-              label: Text(_categories[index]),
+              avatar: categoryName == _storiesCategory
+                  ? Icon(
+                      Icons.auto_stories_outlined,
+                      size: 16,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.primary,
+                    )
+                  : null,
+              label: Text(categoryName),
               selected: isSelected,
               onSelected: (selected) {
                 if (selected) {
                   setState(() {
                     _selectedCategoryIndex = index;
+                    if (categoryName != _storiesCategory) {
+                      _selectedStoryLink = null;
+                    }
                   });
                 }
               },
@@ -926,6 +1002,164 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  // Unter-Leiste für den Reiter "Geschichten" mit direkten Links zu Zoe & Jil
+  Widget _buildStoriesSubBar() {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('stories_sub_bar'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Icon(
+              Icons.menu_book_outlined,
+              size: 16,
+              color: colorScheme.primary,
+            ),
+            const SizedBox(width: 8),
+            _buildStoryLinkPill(
+              key: const Key('story_link_all'),
+              label: 'Alle Geschichten',
+              selected: _selectedStoryLink == null,
+              onTap: () {
+                setState(() {
+                  _selectedStoryLink = null;
+                });
+              },
+            ),
+            for (final name in _storyLinks) ...[
+              const SizedBox(width: 8),
+              _buildStoryLinkPill(
+                key: Key('story_link_$name'),
+                label: name,
+                selected: _selectedStoryLink == name,
+                onTap: () {
+                  setState(() {
+                    _selectedStoryLink = name;
+                  });
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoryLinkPill({
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return ActionChip(
+      key: key,
+      visualDensity: VisualDensity.compact,
+      avatar: Icon(
+        selected ? Icons.bookmark : Icons.bookmark_border,
+        size: 16,
+        color: selected ? colorScheme.onSecondaryContainer : colorScheme.primary,
+      ),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+          color: selected
+              ? colorScheme.onSecondaryContainer
+              : colorScheme.primary,
+          decoration: selected ? TextDecoration.none : TextDecoration.underline,
+        ),
+      ),
+      backgroundColor: selected
+          ? colorScheme.secondaryContainer
+          : colorScheme.surfaceContainerLow,
+      side: BorderSide(
+        color: selected
+            ? colorScheme.primary
+            : colorScheme.outlineVariant,
+      ),
+      onPressed: onTap,
+    );
+  }
+
+  // Footer am unteren Rand mit dem Speicherpfad der gespeicherten Dateien
+  Widget _buildStorageFooter() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final displayPath =
+        _storagePath.isNotEmpty ? _storagePath : 'Wird ermittelt...';
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        key: const Key('storage_path_footer'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 6, 76, 6),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerLow,
+          border: Border(
+            top: BorderSide(
+              color: theme.dividerColor.withValues(alpha: 0.4),
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.folder_outlined,
+              size: 16,
+              color: colorScheme.primary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Tooltip(
+                message: displayPath,
+                child: Text(
+                  'Speicherort: $displayPath',
+                  key: const Key('storage_path_text'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontFamily: 'monospace',
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ),
+            if (_storagePath.isNotEmpty)
+              IconButton(
+                key: const Key('copy_storage_path_button'),
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                tooltip: 'Speicherpfad kopieren',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+                padding: EdgeInsets.zero,
+                color: colorScheme.onSurfaceVariant,
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: _storagePath));
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Speicherpfad in Zwischenablage kopiert'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1986,9 +2220,7 @@ class _HomeScreenState extends State<HomeScreen> {
       updatedAt: DateTime.now(),
       isMarkdown: true,
       markdownText: markdown,
-      tags: _selectedCategoryIndex != 0
-          ? [_categories[_selectedCategoryIndex]]
-          : [],
+      tags: _initialTagsForNewNote(),
     );
     Navigator.push(
       context,
@@ -2032,9 +2264,7 @@ class _HomeScreenState extends State<HomeScreen> {
         updatedAt: DateTime.now(),
         isMarkdown: true,
         markdownText: text,
-        tags: _selectedCategoryIndex != 0
-            ? [_categories[_selectedCategoryIndex]]
-            : [],
+        tags: _initialTagsForNewNote(),
       );
       await _databaseService.saveNote(newNote);
 
