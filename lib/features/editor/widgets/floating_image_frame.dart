@@ -663,10 +663,53 @@ class WrappingMarkdownPreview extends StatelessWidget {
     );
   }
 
+  static final RegExp _pageBreakRegex = RegExp(
+    r'^\s*(?:<!--\s*pagebreak\s*-->|\\pagebreak|<div\s+style="page-break-after:\s*always;?">\s*</div>)\s*$',
+    caseSensitive: false,
+    multiLine: true,
+  );
+
+  Widget _buildPageBreakIndicator() {
+    final muted = textColor.withValues(alpha: 0.45);
+    return Padding(
+      key: const Key('preview_pagebreak_indicator'),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: muted, thickness: 1)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.insert_page_break_outlined,
+                  size: 14,
+                  color: muted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Seitenumbruch',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontStyle: FontStyle.italic,
+                    color: muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: Divider(color: muted, thickness: 1)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Schneller Pfad: Wenn keine float-Bilder vorhanden sind, Standard-Markdown nutzen
-    if (!FloatingImageSpec.floatMarkdownRegex.hasMatch(data)) {
+    // Schneller Pfad: Wenn weder float-Bilder noch Seitenumbrüche vorhanden sind, Standard-Markdown nutzen
+    if (!FloatingImageSpec.floatMarkdownRegex.hasMatch(data) &&
+        !_pageBreakRegex.hasMatch(data)) {
       return Markdown(
         data: data,
         selectable: true,
@@ -681,6 +724,9 @@ class WrappingMarkdownPreview extends StatelessWidget {
       itemCount: blocks.length,
       itemBuilder: (context, index) {
         final block = blocks[index];
+        if (block.isPageBreak) {
+          return _buildPageBreakIndicator();
+        }
         if (block.floatSpec == null) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -753,6 +799,12 @@ class WrappingMarkdownPreview extends StatelessWidget {
 
     var i = 0;
     while (i < lines.length) {
+      if (_pageBreakRegex.hasMatch(lines[i])) {
+        flushBuffer();
+        blocks.add(const _FlowBlock(markdownText: '', isPageBreak: true));
+        i++;
+        continue;
+      }
       final spec = FloatingImageSpec.tryParseLine(lines[i]);
       if (spec != null) {
         flushBuffer();
@@ -760,6 +812,7 @@ class WrappingMarkdownPreview extends StatelessWidget {
         final wrapLines = <String>[];
         while (i < lines.length) {
           final l = lines[i];
+          if (_pageBreakRegex.hasMatch(l)) break;
           if (FloatingImageSpec.tryParseLine(l) != null) break;
           if (l.trim().startsWith('#') && wrapLines.isNotEmpty) break;
           if (l.trim() == '---' && wrapLines.isNotEmpty) break;
@@ -792,8 +845,13 @@ class WrappingMarkdownPreview extends StatelessWidget {
 class _FlowBlock {
   final FloatingImageSpec? floatSpec;
   final String markdownText;
+  final bool isPageBreak;
 
-  const _FlowBlock({this.floatSpec, required this.markdownText});
+  const _FlowBlock({
+    this.floatSpec,
+    required this.markdownText,
+    this.isPageBreak = false,
+  });
 }
 
 /// Berechnet per `TextPainter` exakt, wie viel Text neben den Bildrahmen passt,

@@ -258,6 +258,13 @@ class PdfExportHelper {
     return spans;
   }
 
+  /// Erkennt explizite Seitenumbruch-Marker im Markdown (`<!-- pagebreak -->` oder `\pagebreak`).
+  static final RegExp pageBreakLineRegex = RegExp(
+    r'^\s*(?:<!--\s*pagebreak\s*-->|\\pagebreak|<div\s+style="page-break-after:\s*always;?">\s*</div>)\s*$',
+    caseSensitive: false,
+    multiLine: true,
+  );
+
   /// Erzeugt sauber formatierte PDF-Widgets aus einem Markdown-Dokument.
   static Future<List<pw.Widget>> buildMarkdownWidgets({
     required String title,
@@ -514,6 +521,13 @@ class PdfExportHelper {
             );
           }
         }
+        i++;
+        continue;
+      }
+
+      // Expliziter Seitenumbruch (<!-- pagebreak --> oder \pagebreak)
+      if (pageBreakLineRegex.hasMatch(line)) {
+        widgets.add(pw.NewPage());
         i++;
         continue;
       }

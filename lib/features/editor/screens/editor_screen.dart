@@ -65,6 +65,11 @@ class _EditorScreenState extends State<EditorScreen> {
   bool _movedToTrash = false;
   NoteModel? _currentNote;
   Timer? _autoSaveTimer;
+  bool _showSearchBar = false;
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  List<({int start, int end})> _searchMatches = const [];
+  int _activeSearchMatchIndex = -1;
 
   @override
   void initState() {
@@ -115,10 +120,88 @@ class _EditorScreenState extends State<EditorScreen> {
     if (_movedToTrash) return;
     _saveStatusNotifier.value = '';
     _statsRevisionNotifier.value++;
+    if (_showSearchBar && _searchController.text.isNotEmpty) {
+      _updateSearchMatches(_searchController.text, jumpToActive: false);
+    }
     _autoSaveTimer?.cancel();
     _autoSaveTimer = Timer(const Duration(seconds: 2), () {
       _saveNote(fromAutoSave: true);
     });
+  }
+
+  void _toggleSearchBar() {
+    setState(() {
+      _showSearchBar = !_showSearchBar;
+      if (_showSearchBar) {
+        _updateSearchMatches(_searchController.text, jumpToActive: false);
+      } else {
+        _searchMatches = const [];
+        _activeSearchMatchIndex = -1;
+      }
+    });
+    if (_showSearchBar) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocusNode.requestFocus();
+      });
+    }
+  }
+
+  void _updateSearchMatches(String query, {bool jumpToActive = true}) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _searchMatches = const [];
+        _activeSearchMatchIndex = -1;
+      });
+      return;
+    }
+
+    final plainText = _quillController.document.toPlainText();
+    final pattern = RegExp(RegExp.escape(trimmed), caseSensitive: false);
+    final matches = pattern
+        .allMatches(plainText)
+        .map((m) => (start: m.start, end: m.end))
+        .toList();
+
+    final nextIndex = matches.isEmpty
+        ? -1
+        : (_activeSearchMatchIndex >= 0 &&
+                _activeSearchMatchIndex < matches.length)
+            ? _activeSearchMatchIndex
+            : 0;
+
+    setState(() {
+      _searchMatches = matches;
+      _activeSearchMatchIndex = nextIndex;
+    });
+
+    if (jumpToActive && nextIndex >= 0) {
+      _selectSearchMatch(nextIndex);
+    }
+  }
+
+  void _jumpSearchMatch(int delta) {
+    if (_searchMatches.isEmpty) return;
+    final nextIndex =
+        (_activeSearchMatchIndex + delta) % _searchMatches.length;
+    final wrappedIndex =
+        nextIndex < 0 ? nextIndex + _searchMatches.length : nextIndex;
+    setState(() {
+      _activeSearchMatchIndex = wrappedIndex;
+    });
+    _selectSearchMatch(wrappedIndex);
+  }
+
+  void _selectSearchMatch(int index) {
+    if (index < 0 || index >= _searchMatches.length) return;
+    final match = _searchMatches[index];
+    final maxLen = _quillController.document.length;
+    final start = match.start.clamp(0, maxLen);
+    final end = match.end.clamp(start, maxLen);
+    _quillController.updateSelection(
+      TextSelection(baseOffset: start, extentOffset: end),
+      quill.ChangeSource.local,
+    );
   }
 
   Future<void> _loadDefaultFontSettings() async {
@@ -139,6 +222,8 @@ class _EditorScreenState extends State<EditorScreen> {
     _quillController.dispose();
     _titleFocusNode.dispose();
     _editorFocusNode.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     _editorScrollController.dispose();
     _saveStatusNotifier.dispose();
     _statsRevisionNotifier.dispose();
@@ -343,6 +428,17 @@ class _EditorScreenState extends State<EditorScreen> {
           elevation: 0,
           iconTheme: IconThemeData(color: textColor), // Icons anpassen
           actions: [
+            // Such-Button im Dokument
+            IconButton(
+              key: const Key('editor_search_button'),
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Im Dokument suchen',
+              icon: Icon(
+                Icons.search,
+                color: _showSearchBar ? Colors.amber : textColor,
+              ),
+              onPressed: _toggleSearchBar,
+            ),
             // Erinnerungs-Button
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -456,6 +552,103 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
           child: Column(
             children: [
+              if (_showSearchBar)
+                Container(
+                  key: const Key('editor_search_bar'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.black38
+                        : Colors.black.withValues(alpha: 0.06),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: textColor.withValues(alpha: 0.14),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.search,
+                        size: 18,
+                        color: textColor.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('editor_search_field'),
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          style: TextStyle(color: textColor, fontSize: 14),
+                          decoration: InputDecoration(
+                            hintText: 'Im Dokument suchen...',
+                            hintStyle: TextStyle(
+                              color: textColor.withValues(alpha: 0.55),
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                          ),
+                          textInputAction: TextInputAction.search,
+                          onChanged: (q) => _updateSearchMatches(q),
+                          onSubmitted: (_) => _jumpSearchMatch(1),
+                        ),
+                      ),
+                      if (_searchController.text.trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            key: const Key('editor_search_count'),
+                            _searchMatches.isEmpty
+                                ? '0 Treffer'
+                                : '${_activeSearchMatchIndex + 1} / ${_searchMatches.length}',
+                            style: TextStyle(
+                              color: textColor.withValues(alpha: 0.75),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      IconButton(
+                        key: const Key('editor_search_prev'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Vorheriger Treffer',
+                        icon: Icon(
+                          Icons.keyboard_arrow_up,
+                          color: _searchMatches.isEmpty
+                              ? textColor.withValues(alpha: 0.3)
+                              : textColor,
+                        ),
+                        onPressed: _searchMatches.isEmpty
+                            ? null
+                            : () => _jumpSearchMatch(-1),
+                      ),
+                      IconButton(
+                        key: const Key('editor_search_next'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Nächster Treffer',
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: _searchMatches.isEmpty
+                              ? textColor.withValues(alpha: 0.3)
+                              : textColor,
+                        ),
+                        onPressed: _searchMatches.isEmpty
+                            ? null
+                            : () => _jumpSearchMatch(1),
+                      ),
+                      IconButton(
+                        key: const Key('editor_search_close'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Suche schließen',
+                        icon: Icon(Icons.close, size: 18, color: textColor),
+                        onPressed: _toggleSearchBar,
+                      ),
+                    ],
+                  ),
+                ),
               // Titel-Eingabefeld
               Padding(
                 padding: const EdgeInsets.symmetric(

@@ -49,6 +49,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   MarkdownIssue? _selectedLintIssue;
   bool _showLintPanel = false;
   String? _floatingImageSource;
+  bool _showSearchBar = false;
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  List<({int start, int end})> _searchMatches = const [];
+  int _activeSearchMatchIndex = -1;
 
   @override
   void initState() {
@@ -107,7 +112,95 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   void _onBodyChanged() {
     if (_movedToTrash) return;
     _runMarkdownLint();
+    if (_showSearchBar && _searchController.text.isNotEmpty) {
+      _updateSearchMatches(_searchController.text, jumpToActive: false);
+    }
     _scheduleAutoSave();
+  }
+
+  void _toggleSearchBar() {
+    setState(() {
+      _showSearchBar = !_showSearchBar;
+      if (_showSearchBar) {
+        _updateSearchMatches(_searchController.text, jumpToActive: false);
+      } else {
+        _searchMatches = const [];
+        _activeSearchMatchIndex = -1;
+        _textController.searchMatches = const [];
+        _textController.activeSearchMatchIndex = -1;
+      }
+    });
+    if (_showSearchBar) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocusNode.requestFocus();
+      });
+    }
+  }
+
+  void _updateSearchMatches(String query, {bool jumpToActive = true}) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _searchMatches = const [];
+        _activeSearchMatchIndex = -1;
+        _textController.searchMatches = const [];
+        _textController.activeSearchMatchIndex = -1;
+      });
+      return;
+    }
+
+    final text = _textController.text;
+    final pattern = RegExp(RegExp.escape(trimmed), caseSensitive: false);
+    final matches = pattern
+        .allMatches(text)
+        .map((m) => (start: m.start, end: m.end))
+        .toList();
+
+    final nextIndex = matches.isEmpty
+        ? -1
+        : (_activeSearchMatchIndex >= 0 &&
+                _activeSearchMatchIndex < matches.length)
+            ? _activeSearchMatchIndex
+            : 0;
+
+    setState(() {
+      _searchMatches = matches;
+      _activeSearchMatchIndex = nextIndex;
+      _textController.searchMatches = matches;
+      _textController.activeSearchMatchIndex = nextIndex;
+    });
+
+    if (jumpToActive && nextIndex >= 0) {
+      _selectSearchMatch(nextIndex);
+    }
+  }
+
+  void _jumpSearchMatch(int delta) {
+    if (_searchMatches.isEmpty) return;
+    final nextIndex =
+        (_activeSearchMatchIndex + delta) % _searchMatches.length;
+    final wrappedIndex =
+        nextIndex < 0 ? nextIndex + _searchMatches.length : nextIndex;
+    setState(() {
+      _activeSearchMatchIndex = wrappedIndex;
+      _textController.activeSearchMatchIndex = wrappedIndex;
+    });
+    _selectSearchMatch(wrappedIndex);
+  }
+
+  void _selectSearchMatch(int index) {
+    if (index < 0 || index >= _searchMatches.length) return;
+    final match = _searchMatches[index];
+    final textLen = _textController.text.length;
+    final start = match.start.clamp(0, textLen);
+    final end = match.end.clamp(start, textLen);
+    if (_currentMode == ViewMode.preview) {
+      setState(() => _currentMode = ViewMode.split);
+    }
+    _textController.selection = TextSelection(
+      baseOffset: start,
+      extentOffset: end,
+    );
   }
 
   void _onContentChanged() {
@@ -206,6 +299,8 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _textController.removeListener(_onBodyChanged);
     _titleFocusNode.dispose();
     _editorFocusNode.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     _saveStatusNotifier.dispose();
     _textController.dispose();
     _titleController.dispose();
@@ -481,6 +576,16 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
           iconTheme: IconThemeData(color: textColor),
           actions: [
             IconButton(
+              key: const Key('markdown_search_button'),
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Im Dokument suchen',
+              icon: Icon(
+                Icons.search,
+                color: _showSearchBar ? Colors.amber : textColor,
+              ),
+              onPressed: _toggleSearchBar,
+            ),
+            IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: 'Erinnerung',
               icon: Icon(
@@ -624,6 +729,103 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         ),
         body: Column(
           children: [
+            if (_showSearchBar)
+              Container(
+                key: const Key('markdown_search_bar'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.black38
+                      : Colors.black.withValues(alpha: 0.06),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: textColor.withValues(alpha: 0.14),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.search,
+                      size: 18,
+                      color: textColor.withValues(alpha: 0.7),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('markdown_search_field'),
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        style: TextStyle(color: textColor, fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: 'Im Dokument suchen...',
+                          hintStyle: TextStyle(
+                            color: textColor.withValues(alpha: 0.55),
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                        textInputAction: TextInputAction.search,
+                        onChanged: (q) => _updateSearchMatches(q),
+                        onSubmitted: (_) => _jumpSearchMatch(1),
+                      ),
+                    ),
+                    if (_searchController.text.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          key: const Key('markdown_search_count'),
+                          _searchMatches.isEmpty
+                              ? '0 Treffer'
+                              : '${_activeSearchMatchIndex + 1} / ${_searchMatches.length}',
+                          style: TextStyle(
+                            color: textColor.withValues(alpha: 0.75),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      key: const Key('markdown_search_prev'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Vorheriger Treffer',
+                      icon: Icon(
+                        Icons.keyboard_arrow_up,
+                        color: _searchMatches.isEmpty
+                            ? textColor.withValues(alpha: 0.3)
+                            : textColor,
+                      ),
+                      onPressed: _searchMatches.isEmpty
+                          ? null
+                          : () => _jumpSearchMatch(-1),
+                    ),
+                    IconButton(
+                      key: const Key('markdown_search_next'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Nächster Treffer',
+                      icon: Icon(
+                        Icons.keyboard_arrow_down,
+                        color: _searchMatches.isEmpty
+                            ? textColor.withValues(alpha: 0.3)
+                            : textColor,
+                      ),
+                      onPressed: _searchMatches.isEmpty
+                          ? null
+                          : () => _jumpSearchMatch(1),
+                    ),
+                    IconButton(
+                      key: const Key('markdown_search_close'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Suche schließen',
+                      icon: Icon(Icons.close, size: 18, color: textColor),
+                      onPressed: _toggleSearchBar,
+                    ),
+                  ],
+                ),
+              ),
             // Titel-Eingabefeld in voller Breite (gut erreichbar auf Handy, Tablet & Desktop)
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -740,6 +942,16 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                         tooltip: 'Trennlinie',
                         icon: Icon(Icons.horizontal_rule, color: textColor),
                         onPressed: () => _insertText('\n---\n', ''),
+                      ),
+                      IconButton(
+                        key: const Key('markdown_pagebreak_button'),
+                        tooltip: 'Seitenumbruch einfügen',
+                        icon: Icon(
+                          Icons.insert_page_break_outlined,
+                          color: textColor,
+                        ),
+                        onPressed: () =>
+                            _insertText('\n<!-- pagebreak -->\n', ''),
                       ),
                       IconButton(
                         tooltip: 'Bild einfügen',
@@ -1686,8 +1898,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     final withHtmlFloats = FloatingImageSpec.replaceWithHtmlFloats(
       expandedMarkdown,
     );
+    final withHtmlPageBreaks = withHtmlFloats.replaceAll(
+      PdfExportHelper.pageBreakLineRegex,
+      '<div style="page-break-after: always;"></div>',
+    );
     final htmlContent = md.markdownToHtml(
-      withHtmlFloats,
+      withHtmlPageBreaks,
       extensionSet: md.ExtensionSet.gitHubFlavored,
     );
 
@@ -1749,6 +1965,8 @@ class _MarkdownSyntaxController extends TextEditingController {
 
   List<MarkdownIssue> issues = const [];
   MarkdownIssue? selectedIssue;
+  List<({int start, int end})> searchMatches = const [];
+  int activeSearchMatchIndex = -1;
 
   @override
   TextSpan buildTextSpan({
@@ -1764,7 +1982,7 @@ class _MarkdownSyntaxController extends TextEditingController {
     // 1. Basis-Syntax-Spans berechnen
     final syntaxRanges = <({int start, int end, TextStyle style})>[];
     final pattern = RegExp(
-      r'(^#+ .+$)|(\*\*.*?\*\*)|(\*.*?\*)|(~~.*?~~)|(`.*?`)|(\[.*?\]\(.*?\))|(^> .+$)',
+      r'(^#+ .+$)|(\*\*.*?\*\*)|(\*.*?\*)|(~~.*?~~)|(`.*?`)|(\[.*?\]\(.*?\))|(^> .+$)|(<!--\s*pagebreak\s*-->|\\pagebreak)',
       multiLine: true,
     );
 
@@ -1806,6 +2024,12 @@ class _MarkdownSyntaxController extends TextEditingController {
           color: Colors.teal,
           fontStyle: FontStyle.italic,
         );
+      } else if (match[8] != null) {
+        matchStyle = matchStyle.copyWith(
+          color: Colors.deepPurpleAccent,
+          fontWeight: FontWeight.bold,
+          backgroundColor: Colors.deepPurpleAccent.withValues(alpha: 0.12),
+        );
       }
       syntaxRanges.add((start: match.start, end: match.end, style: matchStyle));
     }
@@ -1820,6 +2044,12 @@ class _MarkdownSyntaxController extends TextEditingController {
       if (issue.startOffset < issue.endOffset) {
         boundaries.add(issue.startOffset.clamp(0, text.length));
         boundaries.add(issue.endOffset.clamp(0, text.length));
+      }
+    }
+    for (final m in searchMatches) {
+      if (m.start < m.end) {
+        boundaries.add(m.start.clamp(0, text.length));
+        boundaries.add(m.end.clamp(0, text.length));
       }
     }
 
@@ -1866,6 +2096,20 @@ class _MarkdownSyntaxController extends TextEditingController {
           decorationColor: sevColor,
           decorationThickness: isSelected ? 2.4 : 1.8,
         );
+      }
+
+      // Suchtreffer hervorheben (aktiver Treffer kräftig orange, übrige gelb)
+      for (var mIdx = 0; mIdx < searchMatches.length; mIdx++) {
+        final m = searchMatches[mIdx];
+        if (m.start <= segStart && m.end >= segEnd) {
+          final isActiveMatch = mIdx == activeSearchMatchIndex;
+          segStyle = segStyle.copyWith(
+            backgroundColor: isActiveMatch
+                ? Colors.amber.withValues(alpha: 0.65)
+                : Colors.yellow.withValues(alpha: 0.35),
+          );
+          break;
+        }
       }
 
       children.add(

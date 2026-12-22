@@ -1,12 +1,12 @@
-# EasyQuill v1.5.1 🪶
+# EasyQuill v1.6.0 🪶
 
-Bugfix- und Qualitäts-Release für **Drucken / PDF-Export** sowie die **Textumfluss-Vorschau**.
+Neues Funktions-Release von **EasyQuill** mit **In-Dokument-Suche in der oberen Statusleiste** und **echten Seitenumbrüchen in Markdown**.
 
-## 🐛 Behoben & Verbessert in v1.5.1
+## ✨ Neuerungen in v1.6.0
 
-- 🖨️ **Druckfehler bei langen Dokumenten behoben:** Lange oder ungeschlossene Code-Blöcke, Tabellen und Absätze brechen beim Drucken und PDF-Export jetzt sauber über mehrere A4-Seiten um (kein `Widget won't fit into the page`-Fehler mehr).
-- 🖼️ **Bilder & Bildunterschriften im PDF:** 2-Spalten-Bildergalerien in Tabellen sowie Bildunterschriften bei fliegenden Bildrahmen werden jetzt direkt im PDF mitgedruckt.
-- ✨ **Fett & Kursiv im Textumfluss:** In der Markdown-Vorschau werden `**Fett**`, `*Kursiv*` und `` `Code` `` jetzt auch neben fliegenden Bildrahmen sauber formatiert dargestellt.
+- 🔍 **Suchfunktion in der oberen Statusleiste:** Neues Lupe-Symbol direkt oben im Markdown-Editor und im Standard-Text-Editor mit Live-Trefferzähler (`1 / 5`), Vor-/Zurück-Pfeilen und farbiger Hervorhebung aller Treffer.
+- 📄 **Markdown-Seitenumbruch (`<!-- pagebreak -->` / `\pagebreak`):** Neues 1-Klick-Symbol in der Markdown-Toolbar, das einen echten Seitenumbruch einfügt – ideal, damit jedes Kapitel einer Geschichte auf einer neuen A4-Seite beginnt.
+- 🖨️ **Volle Unterstützung überall:** Echte neue Seite (`pw.NewPage()`) beim Drucken & PDF-Export, `page-break-after: always` beim HTML-Export und eine dezente „Seitenumbruch“-Markierung in der Vorschau.
 
 ## 📲 Installation (Android)
 

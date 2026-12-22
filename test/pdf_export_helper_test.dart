@@ -140,5 +140,45 @@ flutter test
         expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
       },
     );
+
+    test(
+      'converts <!-- pagebreak --> and \\pagebreak markers into pw.NewPage widgets',
+      () async {
+        const sampleMarkdown = '''
+# Kapitel 1
+Text auf Seite 1.
+
+<!-- pagebreak -->
+
+# Kapitel 2
+Text auf Seite 2.
+
+\\pagebreak
+
+# Kapitel 3
+Text auf Seite 3.
+''';
+
+        final widgets = await PdfExportHelper.buildMarkdownWidgets(
+          title: 'Geschichte mit Seitenumbrüchen',
+          markdownText: sampleMarkdown,
+          hasUnicodeFont: false,
+        );
+
+        final newPageCount = widgets.whereType<pw.NewPage>().length;
+        expect(newPageCount, 2);
+
+        final doc = pw.Document();
+        doc.addPage(
+          pw.MultiPage(
+            pageFormat: PdfPageFormat.a4,
+            build: (_) => widgets,
+          ),
+        );
+        final bytes = await doc.save();
+        expect(bytes, isNotEmpty);
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      },
+    );
   });
 }
