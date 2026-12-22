@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import '../services/markdown_lint_engine.dart';
+import '../widgets/find_replace_dialog.dart';
 import '../widgets/floating_image_frame.dart';
 import '../widgets/image_crop_dialog.dart';
 import '../widgets/markdown_lint_panel.dart';
@@ -201,6 +202,46 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
       baseOffset: start,
       extentOffset: end,
     );
+  }
+
+  Future<void> _openFindReplaceDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => FindReplaceDialog(
+        initialQuery: _searchController.text,
+        getText: () => _textController.text,
+        applyEdit: (start, length, replacement) {
+          final current = _textController.text;
+          final safeStart = start.clamp(0, current.length);
+          final safeEnd = (safeStart + length).clamp(safeStart, current.length);
+          final updated = current.replaceRange(safeStart, safeEnd, replacement);
+          _textController.value = TextEditingValue(
+            text: updated,
+            selection: TextSelection.collapsed(
+              offset: (safeStart + replacement.length).clamp(0, updated.length),
+            ),
+          );
+          _runMarkdownLint();
+          _scheduleAutoSave();
+          if (mounted) setState(() {});
+        },
+        onSelectMatch: (start, end) {
+          final textLen = _textController.text.length;
+          final s = start.clamp(0, textLen);
+          final e = end.clamp(s, textLen);
+          if (_currentMode == ViewMode.preview) {
+            setState(() => _currentMode = ViewMode.split);
+          }
+          _textController.selection = TextSelection(
+            baseOffset: s,
+            extentOffset: e,
+          );
+        },
+      ),
+    );
+    if (mounted && _showSearchBar && _searchController.text.isNotEmpty) {
+      _updateSearchMatches(_searchController.text, jumpToActive: false);
+    }
   }
 
   void _onContentChanged() {
@@ -674,9 +715,22 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   case 'toggle_lint':
                     setState(() => _showLintPanel = !_showLintPanel);
                     break;
+                  case 'find_replace':
+                    _openFindReplaceDialog();
+                    break;
                 }
               },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                const PopupMenuItem<String>(
+                  value: 'find_replace',
+                  child: Row(
+                    children: [
+                      Icon(Icons.find_replace, size: 20),
+                      SizedBox(width: 8),
+                      Text('Suchen & Ersetzen'),
+                    ],
+                  ),
+                ),
                 PopupMenuItem<String>(
                   value: 'toggle_lint',
                   child: Row(
@@ -815,6 +869,13 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                       onPressed: _searchMatches.isEmpty
                           ? null
                           : () => _jumpSearchMatch(1),
+                    ),
+                    IconButton(
+                      key: const Key('markdown_find_replace_button'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Suchen & Ersetzen',
+                      icon: Icon(Icons.find_replace, size: 18, color: textColor),
+                      onPressed: _openFindReplaceDialog,
                     ),
                     IconButton(
                       key: const Key('markdown_search_close'),

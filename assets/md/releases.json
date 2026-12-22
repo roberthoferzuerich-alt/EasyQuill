@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-22",
+    "title": "Suchen & Ersetzen Dialog mit Undo und Redo",
+    "summary": "Neuer komfortabler Suchen-&-Ersetzen-Dialog für den Markdown-Editor und den Standard-Text-Editor mit Live-Treffervorschau, Einzeln/Alle ersetzen sowie eigenem Undo- & Redo-Verlauf.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer „Suchen & Ersetzen“-Dialog in beiden Editoren (erreichbar über die obere Suchleiste und das ⋮-Menü)"
+      },
+      {
+        "type": "feature",
+        "text": "Unterstützt Einzeln ersetzen, Alle ersetzen, Groß-/Kleinschreibung sowie eine Live-Kontextvorschau der aktuellen Fundstelle"
+      },
+      {
+        "type": "feature",
+        "text": "Integriertes Undo & Redo direkt im Dialog, um einzelne oder globale Ersetzungen jederzeit verlustfrei rückgängig zu machen und wiederherzustellen"
+      }
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-22",
     "title": "In-Dokument-Suche in der Statusleiste & Markdown-Seitenumbruch",

@@ -1,12 +1,12 @@
-# EasyQuill v1.6.0 🪶
+# EasyQuill v1.7.0 🪶
 
-Neues Funktions-Release von **EasyQuill** mit **In-Dokument-Suche in der oberen Statusleiste** und **echten Seitenumbrüchen in Markdown**.
+Neues Funktions-Release von **EasyQuill** mit dem **Suchen & Ersetzen Dialog inklusive Undo & Redo**.
 
-## ✨ Neuerungen in v1.6.0
+## ✨ Neuerungen in v1.7.0
 
-- 🔍 **Suchfunktion in der oberen Statusleiste:** Neues Lupe-Symbol direkt oben im Markdown-Editor und im Standard-Text-Editor mit Live-Trefferzähler (`1 / 5`), Vor-/Zurück-Pfeilen und farbiger Hervorhebung aller Treffer.
-- 📄 **Markdown-Seitenumbruch (`<!-- pagebreak -->` / `\pagebreak`):** Neues 1-Klick-Symbol in der Markdown-Toolbar, das einen echten Seitenumbruch einfügt – ideal, damit jedes Kapitel einer Geschichte auf einer neuen A4-Seite beginnt.
-- 🖨️ **Volle Unterstützung überall:** Echte neue Seite (`pw.NewPage()`) beim Drucken & PDF-Export, `page-break-after: always` beim HTML-Export und eine dezente „Seitenumbruch“-Markierung in der Vorschau.
+- 🔎 **Suchen & Ersetzen Dialog:** Direkt über das neue Symbol in der oberen Suchleiste oder das `⋮`-Menü im Markdown- und Standard-Editor erreichbar.
+- ✏️ **Einzeln & Alle ersetzen:** Mit Live-Trefferzähler, Kontext-Vorschau der aktuellen Fundstelle und Option für Groß-/Kleinschreibung.
+- ↩️ **Undo & Redo im Dialog:** Jede einzelne Ersetzung sowie komplette „Alle ersetzen“-Aktionen lassen sich jederzeit mit einem Klick rückgängig machen und wiederholen.
 
 ## 📲 Installation (Android)
 

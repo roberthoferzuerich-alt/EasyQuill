@@ -22,6 +22,7 @@ import 'package:flutter_quill/internal.dart' as quill_internal;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
+import '../widgets/find_replace_dialog.dart';
 import '../widgets/image_crop_dialog.dart';
 import '../../../theme/background_pattern_painter.dart';
 
@@ -202,6 +203,45 @@ class _EditorScreenState extends State<EditorScreen> {
       TextSelection(baseOffset: start, extentOffset: end),
       quill.ChangeSource.local,
     );
+  }
+
+  Future<void> _openFindReplaceDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => FindReplaceDialog(
+        initialQuery: _searchController.text,
+        getText: () => _quillController.document.toPlainText(),
+        applyEdit: (start, length, replacement) {
+          final maxLen = _quillController.document.length;
+          final safeStart = start.clamp(0, maxLen);
+          final safeLen = length.clamp(0, maxLen - safeStart);
+          _quillController.replaceText(
+            safeStart,
+            safeLen,
+            replacement,
+            TextSelection.collapsed(
+              offset: (safeStart + replacement.length).clamp(
+                0,
+                _quillController.document.length + replacement.length,
+              ),
+            ),
+          );
+          _onContentChanged();
+        },
+        onSelectMatch: (start, end) {
+          final maxLen = _quillController.document.length;
+          final s = start.clamp(0, maxLen);
+          final e = end.clamp(s, maxLen);
+          _quillController.updateSelection(
+            TextSelection(baseOffset: s, extentOffset: e),
+            quill.ChangeSource.local,
+          );
+        },
+      ),
+    );
+    if (mounted && _showSearchBar && _searchController.text.isNotEmpty) {
+      _updateSearchMatches(_searchController.text, jumpToActive: false);
+    }
   }
 
   Future<void> _loadDefaultFontSettings() async {
@@ -503,6 +543,9 @@ class _EditorScreenState extends State<EditorScreen> {
               tooltip: 'Weitere Optionen',
               onSelected: (value) {
                 switch (value) {
+                  case 'find_replace':
+                    _openFindReplaceDialog();
+                    break;
                   case 'export_html':
                     _exportHtml();
                     break;
@@ -515,6 +558,17 @@ class _EditorScreenState extends State<EditorScreen> {
                 }
               },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                const PopupMenuItem<String>(
+                  value: 'find_replace',
+                  child: Row(
+                    children: [
+                      Icon(Icons.find_replace, size: 20),
+                      SizedBox(width: 8),
+                      Text('Suchen & Ersetzen'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
                 const PopupMenuItem<String>(
                   value: 'export_html',
                   child: Text('Export als HTML'),
@@ -638,6 +692,17 @@ class _EditorScreenState extends State<EditorScreen> {
                         onPressed: _searchMatches.isEmpty
                             ? null
                             : () => _jumpSearchMatch(1),
+                      ),
+                      IconButton(
+                        key: const Key('editor_find_replace_button'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Suchen & Ersetzen',
+                        icon: Icon(
+                          Icons.find_replace,
+                          size: 18,
+                          color: textColor,
+                        ),
+                        onPressed: _openFindReplaceDialog,
                       ),
                       IconButton(
                         key: const Key('editor_search_close'),
