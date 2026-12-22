@@ -811,6 +811,79 @@ class _TextWrapAroundImage extends StatelessWidget {
     required this.textStyle,
   });
 
+  static final RegExp _inlineRegex = RegExp(
+    r'(\*\*\*(.+?)\*\*\*)'
+    r'|(\*\*(.+?)\*\*)'
+    r'|(__(.+?)__)'
+    r'|(\*(?!\s)(.+?)(?<!\s)\*)'
+    r'|(`([^`]+)`)'
+    r'|(~~(.+?)~~)',
+  );
+
+  List<TextSpan> _parseInlineSpans(String raw, TextStyle base) {
+    final spans = <TextSpan>[];
+    var currentIndex = 0;
+
+    for (final match in _inlineRegex.allMatches(raw)) {
+      if (match.start > currentIndex) {
+        spans.add(
+          TextSpan(text: raw.substring(currentIndex, match.start), style: base),
+        );
+      }
+      if (match.group(2) != null) {
+        spans.add(
+          TextSpan(
+            text: match.group(2),
+            style: base.copyWith(
+              fontWeight: FontWeight.bold,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        );
+      } else if (match.group(4) != null || match.group(6) != null) {
+        spans.add(
+          TextSpan(
+            text: match.group(4) ?? match.group(6),
+            style: base.copyWith(fontWeight: FontWeight.bold),
+          ),
+        );
+      } else if (match.group(8) != null) {
+        spans.add(
+          TextSpan(
+            text: match.group(8),
+            style: base.copyWith(fontStyle: FontStyle.italic),
+          ),
+        );
+      } else if (match.group(10) != null) {
+        spans.add(
+          TextSpan(
+            text: match.group(10),
+            style: base.copyWith(
+              fontFamily: 'monospace',
+              backgroundColor: base.color?.withValues(alpha: 0.08),
+            ),
+          ),
+        );
+      } else if (match.group(12) != null) {
+        spans.add(
+          TextSpan(
+            text: match.group(12),
+            style: base.copyWith(decoration: TextDecoration.lineThrough),
+          ),
+        );
+      }
+      currentIndex = match.end;
+    }
+
+    if (currentIndex < raw.length) {
+      spans.add(TextSpan(text: raw.substring(currentIndex), style: base));
+    }
+    if (spans.isEmpty) {
+      spans.add(TextSpan(text: raw, style: base));
+    }
+    return spans;
+  }
+
   @override
   Widget build(BuildContext context) {
     const double gap = 14.0;
@@ -850,7 +923,9 @@ class _TextWrapAroundImage extends StatelessWidget {
 
         final imageBox = SizedBox(width: imgWidth, child: imageWidget);
         final besideWidget = Expanded(
-          child: SelectableText(besideText, style: textStyle),
+          child: SelectableText.rich(
+            TextSpan(children: _parseInlineSpans(besideText, textStyle)),
+          ),
         );
 
         return Column(
@@ -864,7 +939,9 @@ class _TextWrapAroundImage extends StatelessWidget {
             ),
             if (belowText.isNotEmpty) ...[
               const SizedBox(height: 6),
-              SelectableText(belowText, style: textStyle),
+              SelectableText.rich(
+                TextSpan(children: _parseInlineSpans(belowText, textStyle)),
+              ),
             ],
           ],
         );

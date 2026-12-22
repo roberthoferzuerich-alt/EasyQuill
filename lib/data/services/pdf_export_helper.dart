@@ -299,7 +299,7 @@ class PdfExportHelper {
       final line = lines[i];
       final trimmed = line.trim();
 
-      // Fenced Code-Block ```
+      // Fenced Code-Block ``` (seitenumbruchfähig, damit lange/ungeschlossene Blöcke nie überlaufen)
       if (trimmed.startsWith('```')) {
         final codeLines = <String>[];
         i++;
@@ -314,29 +314,58 @@ class PdfExportHelper {
           i++;
         }
         if (i < lines.length) i++; // Schließendes ``` überspringen
-        widgets.add(
-          pw.Container(
-            width: double.infinity,
-            margin: const pw.EdgeInsets.symmetric(vertical: 6),
-            padding: const pw.EdgeInsets.all(10),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.grey100,
-              borderRadius: pw.BorderRadius.circular(4),
-              border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
-            ),
-            child: pw.Text(
-              codeLines.join('\n'),
-              style: pw.TextStyle(
-                font: monoFont ?? pw.Font.courier(),
-                fontSize: 9.5,
+
+        if (codeLines.isEmpty) {
+          continue;
+        }
+
+        // In kleine, seitenumbruchfähige Blöcke aufteilen (verhindert "Widget won't fit into the page")
+        const int linesPerChunk = 18;
+        final totalChunks = (codeLines.length / linesPerChunk).ceil();
+        widgets.add(pw.SizedBox(height: 6));
+        for (var chunkIdx = 0; chunkIdx < totalChunks; chunkIdx++) {
+          final start = chunkIdx * linesPerChunk;
+          final end = (start + linesPerChunk).clamp(0, codeLines.length);
+          final chunkText = codeLines.sublist(start, end).join('\n');
+          final isFirst = chunkIdx == 0;
+          final isLast = chunkIdx == totalChunks - 1;
+          widgets.add(
+            pw.Container(
+              width: double.infinity,
+              padding: pw.EdgeInsets.fromLTRB(
+                10,
+                isFirst ? 8 : 2,
+                10,
+                isLast ? 8 : 2,
+              ),
+              decoration: pw.BoxDecoration(
+                color: PdfColors.grey100,
+                border: pw.Border(
+                  left: const pw.BorderSide(color: PdfColors.grey300, width: 0.5),
+                  right: const pw.BorderSide(color: PdfColors.grey300, width: 0.5),
+                  top: isFirst
+                      ? const pw.BorderSide(color: PdfColors.grey300, width: 0.5)
+                      : pw.BorderSide.none,
+                  bottom: isLast
+                      ? const pw.BorderSide(color: PdfColors.grey300, width: 0.5)
+                      : pw.BorderSide.none,
+                ),
+              ),
+              child: pw.Text(
+                chunkText,
+                style: pw.TextStyle(
+                  font: monoFont ?? pw.Font.courier(),
+                  fontSize: 9.5,
+                ),
               ),
             ),
-          ),
-        );
+          );
+        }
+        widgets.add(pw.SizedBox(height: 6));
         continue;
       }
 
-      // Markdown-Tabelle
+      // Markdown-Tabelle (direkt als SpanningWidget ohne pw.Padding-Wrapper)
       if (trimmed.startsWith('|') &&
           i + 1 < lines.length &&
           RegExp(r'^\s*\|[\s:\-|]+\|\s*$').hasMatch(lines[i + 1])) {
@@ -356,68 +385,98 @@ class PdfExportHelper {
         }
 
         final colCount = headers.length;
-        widgets.add(
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(vertical: 6),
-            child: pw.Table(
-              border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-              children: [
-                pw.TableRow(
-                  decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-                  children: headers
-                      .map(
-                        (h) => pw.Padding(
-                          padding: const pw.EdgeInsets.all(5),
-                          child: pw.RichText(
-                            text: pw.TextSpan(
-                              children: parseInlineMarkdown(
-                                h,
-                                baseStyle: pw.TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: pw.FontWeight.bold,
-                                ),
-                                monoFont: monoFont,
-                                hasUnicodeFont: hasUnicodeFont,
-                                hasSymbolsFont: hasSymbolsFont,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
+        final builtDataRows = <pw.TableRow>[];
+        for (final row in tableRows) {
+          final cells = <pw.Widget>[];
+          for (var c = 0; c < colCount; c++) {
+            final cell = c < row.length ? row[c] : '';
+            final cellImgMatch = imgRegex.firstMatch(cell);
+            pw.ImageProvider? cellPdfImage;
+            if (cellImgMatch != null && fetchImage != null) {
+              final src = cellImgMatch.group(1);
+              if (src != null && src.isNotEmpty) {
+                cellPdfImage = await fetchImage(src);
+              }
+            }
+            if (cellPdfImage != null) {
+              cells.add(
+                pw.Padding(
+                  padding: const pw.EdgeInsets.all(5),
+                  child: pw.Center(
+                    child: pw.ConstrainedBox(
+                      constraints: const pw.BoxConstraints(maxHeight: 190),
+                      child: pw.Image(cellPdfImage, fit: pw.BoxFit.contain),
+                    ),
+                  ),
                 ),
-                ...tableRows.map(
-                  (row) => pw.TableRow(
-                    children: List.generate(colCount, (c) {
-                      final cell = c < row.length ? row[c] : '';
-                      return pw.Padding(
+              );
+            } else {
+              cells.add(
+                pw.Padding(
+                  padding: const pw.EdgeInsets.all(5),
+                  child: pw.RichText(
+                    text: pw.TextSpan(
+                      children: parseInlineMarkdown(
+                        cell,
+                        baseStyle: const pw.TextStyle(fontSize: 10),
+                        monoFont: monoFont,
+                        hasUnicodeFont: hasUnicodeFont,
+                        hasSymbolsFont: hasSymbolsFont,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+          builtDataRows.add(pw.TableRow(children: cells));
+        }
+
+        widgets.add(pw.SizedBox(height: 6));
+        widgets.add(
+          pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+            children: [
+              pw.TableRow(
+                decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                children: headers
+                    .map(
+                      (h) => pw.Padding(
                         padding: const pw.EdgeInsets.all(5),
                         child: pw.RichText(
                           text: pw.TextSpan(
                             children: parseInlineMarkdown(
-                              cell,
-                              baseStyle: const pw.TextStyle(fontSize: 10),
+                              h,
+                              baseStyle: pw.TextStyle(
+                                fontSize: 10,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
                               monoFont: monoFont,
                               hasUnicodeFont: hasUnicodeFont,
                               hasSymbolsFont: hasSymbolsFont,
                             ),
                           ),
                         ),
-                      );
-                    }),
-                  ),
-                ),
-              ],
-            ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              ...builtDataRows,
+            ],
           ),
         );
+        widgets.add(pw.SizedBox(height: 6));
         continue;
       }
 
-      // Bild ![alt](src)
-      final imgMatch = imgRegex.firstMatch(line);
+      // Bild ![alt](src) (inkl. optionaler Float-Metadaten & Bildunterschrift)
+      final imgMatch = RegExp(r'!\[([^\]]*)\]\(([^)]+)\)').firstMatch(line);
       if (imgMatch != null && fetchImage != null) {
-        final imageSource = imgMatch.group(1);
+        final rawAlt = (imgMatch.group(1) ?? '').trim();
+        final imageSource = imgMatch.group(2)?.trim();
+        final caption = rawAlt
+            .replaceAll(RegExp(r'\|float=[^|\]]*'), '')
+            .trim();
         if (imageSource != null && imageSource.isNotEmpty) {
           final pdfImage = await fetchImage(imageSource);
           if (pdfImage != null) {
@@ -425,7 +484,32 @@ class PdfExportHelper {
               pw.Container(
                 alignment: pw.Alignment.center,
                 margin: const pw.EdgeInsets.symmetric(vertical: 8),
-                child: pw.Image(pdfImage, height: 280),
+                child: pw.Column(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  children: [
+                    pw.ConstrainedBox(
+                      constraints: const pw.BoxConstraints(maxHeight: 260),
+                      child: pw.Image(pdfImage, fit: pw.BoxFit.contain),
+                    ),
+                    if (caption.isNotEmpty &&
+                        caption.toLowerCase() != 'bild') ...[
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        sanitizeText(
+                          caption,
+                          hasUnicodeFont: hasUnicodeFont,
+                          hasSymbolsFont: hasSymbolsFont,
+                        ),
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(
+                          fontSize: 9.5,
+                          fontStyle: pw.FontStyle.italic,
+                          color: PdfColors.grey700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             );
           }
@@ -641,24 +725,22 @@ class PdfExportHelper {
         continue;
       }
 
-      // Normaler Absatz oder Leerzeile
+      // Normaler Absatz oder Leerzeile (RichText direkt ohne Padding-Wrapper für sauberen Seitenumbruch)
       if (trimmed.isNotEmpty) {
         widgets.add(
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(bottom: 4),
-            child: pw.RichText(
-              text: pw.TextSpan(
-                children: parseInlineMarkdown(
-                  trimmed,
-                  baseStyle: const pw.TextStyle(fontSize: 11, lineSpacing: 2),
-                  monoFont: monoFont,
-                  hasUnicodeFont: hasUnicodeFont,
-                  hasSymbolsFont: hasSymbolsFont,
-                ),
+          pw.RichText(
+            text: pw.TextSpan(
+              children: parseInlineMarkdown(
+                trimmed,
+                baseStyle: const pw.TextStyle(fontSize: 11, lineSpacing: 2),
+                monoFont: monoFont,
+                hasUnicodeFont: hasUnicodeFont,
+                hasSymbolsFont: hasSymbolsFont,
               ),
             ),
           ),
         );
+        widgets.add(pw.SizedBox(height: 4));
       } else {
         widgets.add(pw.SizedBox(height: 5));
       }

@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.5.1",
+    "date": "2026-12-22",
+    "title": "Druck- & PDF-Seitenumbruch repariert + Formatierung im Textumfluss",
+    "summary": "Behebt den Druckfehler bei langen oder ungeschlossenen Code-Blöcken/Tabellen (Widget won't fit into the page) und formatiert Fett-/Kursiv-Text jetzt auch neben fliegenden Bildrahmen sauber.",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "Druck- und PDF-Export teilen lange oder ungeschlossene Code-Blöcke, Tabellen und Absätze jetzt sauber über mehrere A4-Seiten auf (kein Überlauf-Fehler mehr)"
+      },
+      {
+        "type": "improvement",
+        "text": "PDF-Export unterstützt jetzt auch Bilder in 2-Spalten-Galerietabellen sowie kursive Bildunterschriften bei fliegenden Bildrahmen"
+      },
+      {
+        "type": "fix",
+        "text": "Inline-Markdown (**Fett**, *Kursiv*, `Code`) wird in der Vorschau jetzt auch im umfließenden Text neben fliegenden Bildrahmen korrekt formatiert"
+      }
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-22",
     "title": "Reiter „Geschichten“ (Zoe & Jil), Speicherort-Footer & exakte Bildpositionierung",

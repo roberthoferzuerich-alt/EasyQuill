@@ -1,13 +1,12 @@
-# EasyQuill v1.5.0 🪶
+# EasyQuill v1.5.1 🪶
 
-Neues Funktions-Release von **EasyQuill** mit dem **Geschichten-Reiter (Zoe & Jil)**, dem **Speicherort-Footer** in der Übersicht sowie **exakter Bildpositionierung & 2er-Bildergalerie** im Markdown-Editor.
+Bugfix- und Qualitäts-Release für **Drucken / PDF-Export** sowie die **Textumfluss-Vorschau**.
 
-## ✨ Neuerungen in v1.5.0
+## 🐛 Behoben & Verbessert in v1.5.1
 
-- 📖 **Reiter „Geschichten“ mit Links zu Zoe & Jil:** Neuer Hauptreiter direkt neben „Alle“ mit Unter-Links für *Alle Geschichten*, *Zoe* und *Jil*. Filtert automatisch nach Tags, Titel und Notiztext und vergibt beim Erstellen neuer Geschichten direkt die passenden Tags.
-- 📁 **Speicherort-Footer in der Übersicht:** Zeigt am unteren Rand des Startbildschirms dauerhaft den aktuellen Speicherpfad der gespeicherten Dateien (inkl. Tooltip & 1-Klick-Kopieren).
-- 🎯 **Exakte Bildpositionierung & Bildunterschriften:** Beim fliegenden Bildrahmen lässt sich jetzt gezielt der Absatz wählen, vor dem das Bild verankert wird – inklusive kursiver Bildunterschrift.
-- 🖼️ **2-Bilder-Galerie nebeneinander:** Zwei Bilder lassen sich im Markdown-Editor mit einem Klick als sauber ausgerichtete 2-Spalten-Tabelle mit Bildunterschriften einfügen.
+- 🖨️ **Druckfehler bei langen Dokumenten behoben:** Lange oder ungeschlossene Code-Blöcke, Tabellen und Absätze brechen beim Drucken und PDF-Export jetzt sauber über mehrere A4-Seiten um (kein `Widget won't fit into the page`-Fehler mehr).
+- 🖼️ **Bilder & Bildunterschriften im PDF:** 2-Spalten-Bildergalerien in Tabellen sowie Bildunterschriften bei fliegenden Bildrahmen werden jetzt direkt im PDF mitgedruckt.
+- ✨ **Fett & Kursiv im Textumfluss:** In der Markdown-Vorschau werden `**Fett**`, `*Kursiv*` und `` `Code` `` jetzt auch neben fliegenden Bildrahmen sauber formatiert dargestellt.
 
 ## 📲 Installation (Android)
 

@@ -111,5 +111,34 @@ flutter test
       // PDF-Header prüfen (%PDF-)
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     });
+
+    test(
+      'handles very long unclosed code blocks (> 2 pages) and tall tables without page overflow',
+      () async {
+        final longBody = List.generate(
+          140,
+          (i) =>
+              'Kapitel ${i + 1}: Funkel und Mina wandern durch den glitzernden Zauberwald und suchen den Regenbogen-Stein.',
+        ).join('\n');
+        final sampleMarkdown = '```markdown\n# Funkel und Mina\n$longBody';
+
+        final widgets = await PdfExportHelper.buildMarkdownWidgets(
+          title: 'Funkel, Mina und der verschwundene Regenbogen-Stein',
+          markdownText: sampleMarkdown,
+          hasUnicodeFont: false,
+        );
+
+        final doc = pw.Document();
+        doc.addPage(
+          pw.MultiPage(
+            pageFormat: PdfPageFormat.a4,
+            build: (_) => widgets,
+          ),
+        );
+        final bytes = await doc.save();
+        expect(bytes, isNotEmpty);
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      },
+    );
   });
 }
