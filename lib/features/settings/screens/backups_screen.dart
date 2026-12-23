@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/web_file_download.dart';
 
 class BackupsScreen extends StatefulWidget {
   const BackupsScreen({super.key});
@@ -370,23 +371,35 @@ class _BackupsScreenState extends State<BackupsScreen> {
       final fileName =
           'easy_quill_notes_${now.year}_${now.month.toString().padLeft(2, '0')}_${now.day.toString().padLeft(2, '0')}.json';
 
-      final isMobileOrWeb =
-          kIsWeb || Platform.isAndroid || Platform.isIOS;
+      if (kIsWeb) {
+        await WebFileDownload.downloadBytes(
+          bytes: bytes,
+          fileName: fileName,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('JSON-Export „$fileName“ heruntergeladen.')),
+          );
+        }
+        return;
+      }
+
+      final isMobile = Platform.isAndroid || Platform.isIOS;
       final outputFile = await FilePicker.platform.saveFile(
         dialogTitle: 'Notizen als JSON exportieren...',
         fileName: fileName,
         type: FileType.custom,
         allowedExtensions: ['json'],
-        bytes: isMobileOrWeb ? bytes : null,
+        bytes: isMobile ? bytes : null,
       );
 
-      if (outputFile != null && !isMobileOrWeb) {
+      if (outputFile != null && !isMobile) {
         await File(outputFile).writeAsBytes(bytes);
       }
 
       if (outputFile != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('JSON-Export erfolgreich gespeichert.')),
+          const SnackBar(content: Text('JSON-Export erfolgreich gespeichert.')),
         );
       }
     } catch (e) {

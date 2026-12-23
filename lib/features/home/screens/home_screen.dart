@@ -210,8 +210,19 @@ class _HomeScreenState extends State<HomeScreen> {
         return _noteMatchesStoryName(note, _selectedStoryLink!);
       }
       final tagsLower = note.tags.map((t) => t.toLowerCase()).toSet();
-      return tagsLower.contains(_storiesCategory.toLowerCase()) ||
-          _storyLinks.any((name) => _noteMatchesStoryName(note, name));
+      if (tagsLower.contains(_storiesCategory.toLowerCase()) ||
+          tagsLower.contains('geschichte') ||
+          _storyLinks.any((name) => _noteMatchesStoryName(note, name))) {
+        return true;
+      }
+      final titleAndSnippet =
+          '${note.title} ${note.isMarkdown ? note.markdownText.substring(0, note.markdownText.length.clamp(0, 260)) : ''}'
+              .toLowerCase();
+      return titleAndSnippet.contains('geschichte') ||
+          titleAndSnippet.contains('gute-nacht') ||
+          titleAndSnippet.contains('gute nacht') ||
+          titleAndSnippet.contains('abenteuer') ||
+          titleAndSnippet.contains('märchen');
     }
     if (selectedCat == _manualsCategory) {
       final tagsLower = note.tags.map((t) => t.toLowerCase()).toSet();

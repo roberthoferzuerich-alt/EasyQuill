@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.0.1",
+    "date": "2026-12-23",
+    "title": "WebApp JSON-Download repariert & breitere Geschichten-Erkennung",
+    "summary": "Behebt den Fehler „saveFile() has not been implemented“ beim Speichern aller Beiträge als JSON in der WebApp durch echten Browser-Download und erkennt weitere Geschichten automatisch im Reiter „Geschichten“.",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "WebApp JSON-Export („Alle als JSON speichern“ unter Android ↔ WebApp kopieren sowie im Backup-Menü) startet jetzt einen echten Browser-Download statt FilePicker.saveFile() aufzurufen"
+      },
+      {
+        "type": "improvement",
+        "text": "Reiter „Geschichten“ erkennt jetzt zusätzlich Geschichten anhand von Schlüsselwörtern wie „Geschichte“, „Gute-Nacht“, „Abenteuer“ oder „Märchen“ im Titel oder Anfangstext"
+      }
+    ]
+  },
+  {
     "version": "2.0.0",
     "date": "2026-12-23",
     "title": "Favoriten & Drag-and-Drop im Baum, Live-Vorlesezeit, Vorlese-Assistent & QR-Transfer",

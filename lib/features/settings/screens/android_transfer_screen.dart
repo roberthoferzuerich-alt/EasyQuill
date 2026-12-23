@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/web_file_download.dart';
 
 class AndroidTransferScreen extends StatefulWidget {
   const AndroidTransferScreen({super.key});
@@ -212,16 +213,13 @@ class _AndroidTransferScreenState extends State<AndroidTransferScreen> {
           '${prefix}_${now.year}_${now.month.toString().padLeft(2, '0')}_${now.day.toString().padLeft(2, '0')}.json';
 
       if (kIsWeb) {
-        await FilePicker.platform.saveFile(
-          dialogTitle: 'Beiträge als JSON speichern (für Android)',
-          fileName: fileName,
-          type: FileType.custom,
-          allowedExtensions: ['json'],
+        await WebFileDownload.downloadBytes(
           bytes: bytes,
+          fileName: fileName,
         );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('JSON-Datei „$fileName“ erstellt!')),
+          SnackBar(content: Text('JSON-Datei „$fileName“ heruntergeladen!')),
         );
       } else {
         final tempDir = await getTemporaryDirectory();

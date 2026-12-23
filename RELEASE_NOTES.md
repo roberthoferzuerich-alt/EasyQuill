@@ -1,14 +1,11 @@
-# EasyQuill v2.0.0 🪶
+# EasyQuill v2.0.1 🪶
 
-Großes Meilenstein-Release von **EasyQuill** mit **5 neuen Komfort-Funktionen** für Geschichten, Benutzeranleitungen und die Übertragung zwischen PC & Tablet!
+Wichtiges Bugfix-Release für den **JSON-Export in der WebApp** sowie die **Geschichten-Filterung**.
 
-## ✨ Neuerungen in v2.0.0
+## 🐛 Behoben & Verbessert in v2.0.1
 
-- ⭐ **Favoriten ganz oben im Dateisystem-Baum:** Wichtige Anleitungen und Pläne lassen sich per Stern-Symbol direkt im neuen Favoriten-Knoten anpinnen.
-- 🖱️ **Drag & Drop im Baum:** Verschiebe Anleitungen und Implementierungspläne einfach per Ziehen in den gewünschten Unterordner.
-- 📊 **Live-Statistik & Vorlesezeit:** Die Statusleiste im Markdown-Editor zeigt jetzt live Wörter, Zeichen, geschätzte **Vorlesezeit** und die **Seitenanzahl** (anhand deiner `<!-- pagebreak -->`-Umbrüche).
-- 🎧 **Vorlese-Assistent (Text-to-Speech):** Neues Vorlese-Symbol oben im Markdown-Editor mit Play/Stopp und einstellbarer Geschwindigkeit (`0.8x`, `1.0x`, `1.25x`) – liest Geschichten flüssig ohne Markdown-Sonderzeichen vor.
-- 📱 **QR-Code-Übertragung (PC ↔ Tablet):** Über das `⋮`-Menü (*„Per QR-Code übertragen“*) wird deine Notiz direkt als scannbarer QR-Code angezeigt.
+- 💾 **WebApp JSON-Download repariert:** Behebt den Fehler `saveFile() has not been implemented` beim Klick auf *„Alle als JSON speichern“* (sowohl in *Android ↔ WebApp kopieren* als auch im *Backup-Menü*) durch einen direkten nativen Browser-Download.
+- 📖 **Breitere Geschichten-Erkennung:** Der Reiter *Geschichten* erkennt jetzt automatisch auch Geschichten ohne `Zoe`/`Jil`-Tag anhand von Schlüsselwörtern wie *Geschichte*, *Gute-Nacht*, *Abenteuer* oder *Märchen* in Titel oder Textanfang.
 
 ## 📲 Installation (Android)
 
