@@ -18,10 +18,12 @@ import '../widgets/find_replace_dialog.dart';
 import '../widgets/floating_image_frame.dart';
 import '../widgets/image_crop_dialog.dart';
 import '../widgets/markdown_lint_panel.dart';
+import '../widgets/note_qr_dialog.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/markdown_image_store.dart';
 import '../../../data/services/pdf_export_helper.dart';
+import '../../../data/services/tts_service.dart';
 import '../../../theme/background_pattern_painter.dart';
 
 enum ViewMode { editor, preview, split }
@@ -55,6 +57,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   final FocusNode _searchFocusNode = FocusNode();
   List<({int start, int end})> _searchMatches = const [];
   int _activeSearchMatchIndex = -1;
+  bool _showTtsBar = false;
+  bool _isSpeaking = false;
+  double _ttsRate = 1.0;
 
   @override
   void initState() {
@@ -244,6 +249,59 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
   }
 
+  Future<void> _openQrDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => NoteQrDialog(
+        title: _titleController.text,
+        bodyText: _textController.text,
+      ),
+    );
+  }
+
+  Future<void> _toggleTtsSpeaking() async {
+    if (_isSpeaking) {
+      await TtsService.stop();
+      if (mounted) setState(() => _isSpeaking = false);
+      return;
+    }
+
+    final titlePart = _titleController.text.trim();
+    final bodyPart = TtsService.stripMarkdownForSpeech(_textController.text);
+    final combined = [
+      if (titlePart.isNotEmpty) titlePart,
+      if (bodyPart.isNotEmpty) bodyPart,
+    ].join('. ');
+
+    if (combined.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kein Text zum Vorlesen vorhanden.')),
+        );
+      }
+      return;
+    }
+
+    setState(() => _isSpeaking = true);
+    final started = await TtsService.speak(
+      combined,
+      rate: _ttsRate,
+      onComplete: () {
+        if (mounted) setState(() => _isSpeaking = false);
+      },
+    );
+    if (!started && mounted) {
+      setState(() => _isSpeaking = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Vorlesefunktion wird auf dieser Plattform nicht unterstützt (verfügbar in WebApp & Windows).',
+          ),
+        ),
+      );
+    }
+  }
+
   void _onContentChanged() {
     _scheduleAutoSave();
   }
@@ -336,6 +394,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
   @override
   void dispose() {
+    TtsService.stop();
     _autoSaveTimer?.cancel();
     _textController.removeListener(_onBodyChanged);
     _titleFocusNode.dispose();
@@ -618,7 +677,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
           actions: [
             IconButton(
               key: const Key('markdown_search_button'),
-              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
               tooltip: 'Im Dokument suchen',
               icon: Icon(
                 Icons.search,
@@ -627,7 +690,33 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               onPressed: _toggleSearchBar,
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
+              key: const Key('markdown_tts_button'),
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
+              tooltip: 'Vorlese-Assistent',
+              icon: Icon(
+                _isSpeaking
+                    ? Icons.volume_up
+                    : Icons.record_voice_over_outlined,
+                color: (_showTtsBar || _isSpeaking) ? Colors.amber : textColor,
+              ),
+              onPressed: () {
+                setState(() => _showTtsBar = !_showTtsBar);
+                if (!_showTtsBar && _isSpeaking) {
+                  TtsService.stop();
+                  setState(() => _isSpeaking = false);
+                }
+              },
+            ),
+            IconButton(
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
               tooltip: 'Erinnerung',
               icon: Icon(
                 _reminderAt != null ? Icons.alarm_on : Icons.alarm_add,
@@ -636,13 +725,21 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               onPressed: _pickReminder,
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
               tooltip: 'Hintergrund & Farbe',
               icon: Icon(Icons.palette_outlined, color: textColor),
               onPressed: _showColorPicker,
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
               tooltip: 'Ansicht wechseln (Split/Editor/Vorschau)',
               icon: Icon(
                 _currentMode == ViewMode.split
@@ -667,18 +764,26 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               child: VerticalDivider(
                 color: textColor.withValues(alpha: 0.3),
                 thickness: 1,
-                width: 8,
+                width: 6,
               ),
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
               icon: const Icon(Icons.add_photo_alternate_outlined),
               tooltip: 'Bild einfügen',
               onPressed: _pickAndInsertImage,
             ),
             IconButton(
               key: const Key('floating_frame_appbar_button'),
-              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
               icon: Icon(
                 Icons.picture_in_picture_alt_outlined,
                 color: _floatingImageSource != null ? Colors.amber : textColor,
@@ -687,7 +792,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               onPressed: _pickAndStartFloatingFrame,
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(34, 36),
+              ),
               icon: const Icon(Icons.delete_outline),
               tooltip: 'In den Papierkorb',
               onPressed: _moveToTrash,
@@ -718,6 +827,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   case 'find_replace':
                     _openFindReplaceDialog();
                     break;
+                  case 'share_qr':
+                    _openQrDialog();
+                    break;
                 }
               },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -728,6 +840,16 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                       Icon(Icons.find_replace, size: 20),
                       SizedBox(width: 8),
                       Text('Suchen & Ersetzen'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'share_qr',
+                  child: Row(
+                    children: [
+                      Icon(Icons.qr_code_2, size: 20),
+                      SizedBox(width: 8),
+                      Text('Per QR-Code übertragen'),
                     ],
                   ),
                 ),
@@ -883,6 +1005,77 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                       tooltip: 'Suche schließen',
                       icon: Icon(Icons.close, size: 18, color: textColor),
                       onPressed: _toggleSearchBar,
+                    ),
+                  ],
+                ),
+              ),
+            if (_showTtsBar)
+              Container(
+                key: const Key('markdown_tts_bar'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.black38
+                      : Colors.black.withValues(alpha: 0.05),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: textColor.withValues(alpha: 0.14),
+                    ),
+                  ),
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.tonalIcon(
+                      key: const Key('tts_play_stop_button'),
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                      ),
+                      onPressed: _toggleTtsSpeaking,
+                      icon: Icon(
+                        _isSpeaking ? Icons.stop_rounded : Icons.play_arrow,
+                        size: 18,
+                      ),
+                      label: Text(_isSpeaking ? 'Stopp' : 'Vorlesen'),
+                    ),
+                    for (final speed in const [0.8, 1.0, 1.25])
+                      ChoiceChip(
+                        key: Key('tts_speed_$speed'),
+                        label: Text(
+                          '${speed}x',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        selected: (_ttsRate - speed).abs() < 0.01,
+                        onSelected: (_) {
+                          setState(() => _ttsRate = speed);
+                          if (_isSpeaking) {
+                            _toggleTtsSpeaking().then((_) {
+                              if (mounted) _toggleTtsSpeaking();
+                            });
+                          }
+                        },
+                      ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Vorlese-Leiste schließen',
+                      icon: Icon(Icons.close, size: 18, color: textColor),
+                      onPressed: () {
+                        TtsService.stop();
+                        setState(() {
+                          _isSpeaking = false;
+                          _showTtsBar = false;
+                        });
+                      },
                     ),
                   ],
                 ),
@@ -1613,44 +1806,72 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   }
 
   Widget _buildMarkdownStatusBar(Color textColor) {
-    final text = _textController.text.trim();
-    final words = text.isEmpty
-        ? 0
-        : text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
-    final chars = text.length;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _textController,
+      builder: (context, value, _) {
+        final rawText = value.text;
+        final cleanSpeech = TtsService.stripMarkdownForSpeech(rawText);
+        final words = cleanSpeech.isEmpty
+            ? 0
+            : cleanSpeech.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+        final chars = rawText.trim().length;
+        final pageCount =
+            PdfExportHelper.pageBreakLineRegex.allMatches(rawText).length + 1;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: textColor.withValues(alpha: 0.12)),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            '$words ${words == 1 ? 'Wort' : 'Wörter'} · $chars Zeichen',
-            style: TextStyle(
-              fontSize: 11,
-              color: textColor.withValues(alpha: 0.6),
+        String readingTimeLabel;
+        if (words == 0) {
+          readingTimeLabel = '0 Min. Vorlesezeit';
+        } else if (words < 145) {
+          readingTimeLabel = '< 1 Min. Vorlesezeit';
+        } else {
+          final minutes = (words / 145).ceil();
+          readingTimeLabel = '~$minutes Min. Vorlesezeit';
+        }
+
+        return SafeArea(
+          top: false,
+          child: Container(
+            key: const Key('markdown_stats_bar'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: textColor.withValues(alpha: 0.12)),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    key: const Key('markdown_stats_text'),
+                    '$words ${words == 1 ? 'Wort' : 'Wörter'} · $chars Zeichen · $readingTimeLabel · $pageCount ${pageCount == 1 ? 'Seite' : 'Seiten'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: textColor.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ValueListenableBuilder<String>(
+                  valueListenable: _saveStatusNotifier,
+                  builder: (context, statusText, _) {
+                    if (statusText.isEmpty) return const SizedBox.shrink();
+                    return Text(
+                      statusText,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: textColor.withValues(alpha: 0.65),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
-          ValueListenableBuilder<String>(
-            valueListenable: _saveStatusNotifier,
-            builder: (context, statusText, _) {
-              if (statusText.isEmpty) return const SizedBox.shrink();
-              return Text(
-                statusText,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: textColor.withValues(alpha: 0.6),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 

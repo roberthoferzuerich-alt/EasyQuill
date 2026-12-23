@@ -181,6 +181,12 @@ class _HomeScreenState extends State<HomeScreen> {
     await _databaseService.saveNote(note);
   }
 
+  Future<void> _toggleManualFavorite(NoteModel note) async {
+    note.isPinned = !note.isPinned;
+    note.updatedAt = DateTime.now();
+    await _databaseService.saveNote(note);
+  }
+
   bool _noteMatchesStoryName(NoteModel note, String name) {
     final lowerName = name.toLowerCase();
     if (note.tags.any((t) => t.toLowerCase() == lowerName)) {
@@ -863,6 +869,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         });
                       },
                       onOpenNote: _openNoteInEditor,
+                      onToggleFavorite: _toggleManualFavorite,
                       onMoveNoteToFolder: _moveManualNoteToFolder,
                       onOpenLocalFile: _openLocalManualFile,
                     );

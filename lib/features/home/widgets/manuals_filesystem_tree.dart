@@ -90,6 +90,7 @@ class ManualsFilesystemTree extends StatefulWidget {
   final String? selectedSubfolder;
   final ValueChanged<String?>? onSelectSubfolder;
   final void Function(NoteModel note) onOpenNote;
+  final Future<void> Function(NoteModel note)? onToggleFavorite;
   final Future<void> Function(NoteModel note, String targetFolder)?
   onMoveNoteToFolder;
   final void Function(String fileName, String content) onOpenLocalFile;
@@ -105,6 +106,7 @@ class ManualsFilesystemTree extends StatefulWidget {
     this.selectedSubfolder,
     this.onSelectSubfolder,
     required this.onOpenNote,
+    this.onToggleFavorite,
     this.onMoveNoteToFolder,
     required this.onOpenLocalFile,
     this.initialRootPath,
@@ -122,6 +124,7 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
   String? _rootPath;
   bool _isLoading = false;
   bool _onlyMarkdownAndText = true;
+  bool _favoritesExpanded = true;
   bool _appFolderExpanded = true;
   bool _releasesFolderExpanded = false;
   bool _localFolderExpanded = true;
@@ -873,6 +876,129 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 6),
               children: [
+                // 0. Favoriten / Schnellzugriff ganz oben im Baum
+                Builder(
+                  builder: (context) {
+                    final favorites = widget.manualNotes
+                        .where((n) => n.isPinned)
+                        .toList();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InkWell(
+                          key: const Key('fs_favorites_root'),
+                          onTap: () => setState(
+                            () => _favoritesExpanded = !_favoritesExpanded,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _favoritesExpanded
+                                      ? Icons.keyboard_arrow_down
+                                      : Icons.keyboard_arrow_right,
+                                  size: 16,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 2),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 16,
+                                  color: Colors.amber,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Favoriten (${favorites.length})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (_favoritesExpanded)
+                          if (favorites.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(28, 2, 8, 4),
+                              child: Text(
+                                'Stern anklicken für Schnellzugriff',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontStyle: FontStyle.italic,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            )
+                          else
+                            for (final fav in favorites)
+                              InkWell(
+                                key: Key('fs_fav_note_${fav.id}'),
+                                onTap: () => widget.onOpenNote(fav),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    26,
+                                    3,
+                                    4,
+                                    3,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        size: 14,
+                                        color: Colors.amber,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          fav.title.isEmpty
+                                              ? 'Unbenannte Notiz'
+                                              : fav.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      if (widget.onToggleFavorite != null)
+                                        IconButton(
+                                          tooltip: 'Aus Favoriten entfernen',
+                                          visualDensity: VisualDensity.compact,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 24,
+                                            minHeight: 24,
+                                          ),
+                                          padding: EdgeInsets.zero,
+                                          icon: const Icon(
+                                            Icons.close,
+                                            size: 13,
+                                          ),
+                                          onPressed: () =>
+                                              widget.onToggleFavorite!(fav),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                      ],
+                    );
+                  },
+                ),
+
+                const Divider(height: 14, indent: 8, endIndent: 8),
+
                 // 1. Wurzelordner "Benutzeranleitungen" mit thematischen Unterordnern
                 InkWell(
                   key: const Key('fs_app_manuals_root'),
@@ -1171,70 +1297,101 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
   }) {
     final isExpanded = _expandedSubfolders.contains(folderName);
     final isSelected = widget.selectedSubfolder == folderName;
-    return InkWell(
-      key: Key('fs_subfolder_$folderName'),
-      onTap: () {
-        setState(() {
-          if (!isExpanded) {
+    return DragTarget<NoteModel>(
+      onWillAcceptWithDetails: (details) =>
+          widget.onMoveNoteToFolder != null &&
+          resolveManualSubfolder(details.data) != folderName,
+      onAcceptWithDetails: (details) async {
+        if (widget.onMoveNoteToFolder == null) return;
+        await widget.onMoveNoteToFolder!(details.data, folderName);
+        if (mounted) {
+          setState(() {
             _expandedSubfolders.add(folderName);
-          }
-        });
-        widget.onSelectSubfolder?.call(isSelected ? null : folderName);
+          });
+        }
       },
-      child: Container(
-        color: isSelected
-            ? colorScheme.secondaryContainer.withValues(alpha: 0.65)
-            : null,
-        padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
-        child: Row(
-          children: [
-            GestureDetector(
-              onTap: () {
-                setState(() {
-                  if (isExpanded) {
-                    _expandedSubfolders.remove(folderName);
-                  } else {
-                    _expandedSubfolders.add(folderName);
-                  }
-                });
-              },
-              child: Icon(
-                isExpanded
-                    ? Icons.keyboard_arrow_down
-                    : Icons.keyboard_arrow_right,
-                size: 15,
-                color: colorScheme.onSurfaceVariant,
-              ),
+      builder: (context, candidateData, rejectedData) {
+        final isDropHover = candidateData.isNotEmpty;
+        return InkWell(
+          key: Key('fs_subfolder_$folderName'),
+          onTap: () {
+            setState(() {
+              if (!isExpanded) {
+                _expandedSubfolders.add(folderName);
+              }
+            });
+            widget.onSelectSubfolder?.call(isSelected ? null : folderName);
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: isDropHover
+                  ? colorScheme.primaryContainer.withValues(alpha: 0.75)
+                  : isSelected
+                  ? colorScheme.secondaryContainer.withValues(alpha: 0.65)
+                  : null,
+              border: isDropHover
+                  ? Border.all(color: colorScheme.primary, width: 1.5)
+                  : null,
+              borderRadius: isDropHover ? BorderRadius.circular(6) : null,
             ),
-            const SizedBox(width: 2),
-            Icon(
-              isExpanded ? Icons.folder_open : Icons.folder_outlined,
-              size: 15,
-              color: isSelected ? colorScheme.primary : colorScheme.secondary,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                folderName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.2,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      if (isExpanded) {
+                        _expandedSubfolders.remove(folderName);
+                      } else {
+                        _expandedSubfolders.add(folderName);
+                      }
+                    });
+                  },
+                  child: Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_down
+                        : Icons.keyboard_arrow_right,
+                    size: 15,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ),
-            if (notes.isNotEmpty)
-              Text(
-                '${notes.length}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: colorScheme.onSurfaceVariant,
+                const SizedBox(width: 2),
+                Icon(
+                  isDropHover || isExpanded
+                      ? Icons.folder_open
+                      : Icons.folder_outlined,
+                  size: 15,
+                  color: isDropHover || isSelected
+                      ? colorScheme.primary
+                      : colorScheme.secondary,
                 ),
-              ),
-          ],
-        ),
-      ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    folderName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.2,
+                      fontWeight: isDropHover || isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (notes.isNotEmpty)
+                  Text(
+                    '${notes.length}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1281,11 +1438,12 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
   }
 
   Widget _buildAppNoteRow(NoteModel note, ColorScheme colorScheme) {
-    return InkWell(
+    final title = note.title.isEmpty ? 'Unbenannte Notiz' : note.title;
+    final rowContent = InkWell(
       key: Key('fs_app_note_${note.id}'),
       onTap: () => widget.onOpenNote(note),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(36, 3, 4, 3),
+        padding: const EdgeInsets.fromLTRB(34, 3, 4, 3),
         child: Row(
           children: [
             Icon(
@@ -1298,18 +1456,36 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                note.title.isEmpty ? 'Unbenannte Notiz' : note.title,
+                title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12),
               ),
             ),
+            if (widget.onToggleFavorite != null)
+              IconButton(
+                key: Key('fs_fav_toggle_${note.id}'),
+                tooltip: note.isPinned
+                    ? 'Aus Favoriten entfernen'
+                    : 'Als Favorit anpinnen',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  note.isPinned ? Icons.star_rounded : Icons.star_border,
+                  size: 14,
+                  color: note.isPinned
+                      ? Colors.amber
+                      : colorScheme.onSurfaceVariant,
+                ),
+                onPressed: () => widget.onToggleFavorite!(note),
+              ),
             if (widget.onMoveNoteToFolder != null)
               IconButton(
                 key: Key('fs_move_note_${note.id}'),
-                tooltip: 'In Ordner verschieben',
+                tooltip: 'In Ordner verschieben (oder per Drag & Drop ziehen)',
                 visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
                 padding: EdgeInsets.zero,
                 icon: Icon(
                   Icons.drive_file_move_outline,
@@ -1321,6 +1497,49 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
           ],
         ),
       ),
+    );
+
+    if (widget.onMoveNoteToFolder == null) {
+      return rowContent;
+    }
+
+    return Draggable<NoteModel>(
+      data: note,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(8),
+        color: colorScheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.description_outlined,
+                size: 14,
+                color: colorScheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 190),
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.4, child: rowContent),
+      child: rowContent,
     );
   }
 }

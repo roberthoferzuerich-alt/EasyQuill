@@ -1,5 +1,33 @@
 [
   {
+    "version": "2.0.0",
+    "date": "2026-12-23",
+    "title": "Favoriten & Drag-and-Drop im Baum, Live-Vorlesezeit, Vorlese-Assistent & QR-Transfer",
+    "summary": "Großes Meilenstein-Release mit Favoriten-Schnellzugriff und Drag & Drop im Dateisystem-Baum, Live-Statistik inkl. Vorlesezeit & Seitenanzahl, Vorlese-Assistent (TTS) sowie QR-Code-Übertragung zwischen PC und Tablet.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer Favoriten-Knoten ganz oben im Dateisystem-Baum mit 1-Klick-Stern-Button an jeder Benutzeranleitung"
+      },
+      {
+        "type": "feature",
+        "text": "Drag & Drop im Dateisystem-Baum: Anleitungen und Pläne direkt per Ziehen in andere Unterordner verschieben"
+      },
+      {
+        "type": "feature",
+        "text": "Erweiterte Live-Statistikleiste im Markdown-Editor mit Wörterzahl, Zeichenzahl, geschätzter Vorlesezeit und Seitenanzahl (anhand von Seitenumbrüchen)"
+      },
+      {
+        "type": "feature",
+        "text": "Neuer Vorlese-Assistent (Text-to-Speech) im Markdown-Editor mit Play/Stopp und wählbarer Sprechgeschwindigkeit (0.8x / 1.0x / 1.25x)"
+      },
+      {
+        "type": "feature",
+        "text": "Neue QR-Code-Übertragung („Per QR-Code übertragen“ im ⋮-Menü beider Editoren) zum direkten Scannen vom PC-Browser aufs Tablet oder Smartphone"
+      }
+    ]
+  },
+  {
     "version": "1.9.2",
     "date": "2026-12-23",
     "title": "Releases-Knoten direkt im Dateisystem-Baum",

@@ -24,6 +24,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import '../widgets/find_replace_dialog.dart';
 import '../widgets/image_crop_dialog.dart';
+import '../widgets/note_qr_dialog.dart';
 import '../../../theme/background_pattern_painter.dart';
 
 class EditorScreen extends StatefulWidget {
@@ -242,6 +243,16 @@ class _EditorScreenState extends State<EditorScreen> {
     if (mounted && _showSearchBar && _searchController.text.isNotEmpty) {
       _updateSearchMatches(_searchController.text, jumpToActive: false);
     }
+  }
+
+  Future<void> _openQrDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => NoteQrDialog(
+        title: _titleController.text,
+        bodyText: _quillController.document.toPlainText(),
+      ),
+    );
   }
 
   Future<void> _loadDefaultFontSettings() async {
@@ -546,6 +557,9 @@ class _EditorScreenState extends State<EditorScreen> {
                   case 'find_replace':
                     _openFindReplaceDialog();
                     break;
+                  case 'share_qr':
+                    _openQrDialog();
+                    break;
                   case 'export_html':
                     _exportHtml();
                     break;
@@ -565,6 +579,16 @@ class _EditorScreenState extends State<EditorScreen> {
                       Icon(Icons.find_replace, size: 20),
                       SizedBox(width: 8),
                       Text('Suchen & Ersetzen'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'share_qr',
+                  child: Row(
+                    children: [
+                      Icon(Icons.qr_code_2, size: 20),
+                      SizedBox(width: 8),
+                      Text('Per QR-Code übertragen'),
                     ],
                   ),
                 ),

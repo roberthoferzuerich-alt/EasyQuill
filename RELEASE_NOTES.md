@@ -1,11 +1,14 @@
-# EasyQuill v1.9.2 🪶
+# EasyQuill v2.0.0 🪶
 
-Kleines Funktions-Update von **EasyQuill** für den linken Dateisystem-Baum.
+Großes Meilenstein-Release von **EasyQuill** mit **5 neuen Komfort-Funktionen** für Geschichten, Benutzeranleitungen und die Übertragung zwischen PC & Tablet!
 
-## ✨ Neuerungen in v1.9.2
+## ✨ Neuerungen in v2.0.0
 
-- 🏷️ **Neuer „Releases“-Knoten im Baum:** Alle EasyQuill-Releases erscheinen jetzt direkt aufklappbar im linken Dateisystem-Baum (automatisch aus `assets/md/releases.json` geladen).
-- 📋 **Direkte Release-Details per Klick:** Ein Klick auf ein Release zeigt sofort Datum, Zusammenfassung und alle Änderungen (`Neu` / `Verbessert` / `Behoben`) sowie den direkten Sprung zur kompletten Release-Übersicht.
+- ⭐ **Favoriten ganz oben im Dateisystem-Baum:** Wichtige Anleitungen und Pläne lassen sich per Stern-Symbol direkt im neuen Favoriten-Knoten anpinnen.
+- 🖱️ **Drag & Drop im Baum:** Verschiebe Anleitungen und Implementierungspläne einfach per Ziehen in den gewünschten Unterordner.
+- 📊 **Live-Statistik & Vorlesezeit:** Die Statusleiste im Markdown-Editor zeigt jetzt live Wörter, Zeichen, geschätzte **Vorlesezeit** und die **Seitenanzahl** (anhand deiner `<!-- pagebreak -->`-Umbrüche).
+- 🎧 **Vorlese-Assistent (Text-to-Speech):** Neues Vorlese-Symbol oben im Markdown-Editor mit Play/Stopp und einstellbarer Geschwindigkeit (`0.8x`, `1.0x`, `1.25x`) – liest Geschichten flüssig ohne Markdown-Sonderzeichen vor.
+- 📱 **QR-Code-Übertragung (PC ↔ Tablet):** Über das `⋮`-Menü (*„Per QR-Code übertragen“*) wird deine Notiz direkt als scannbarer QR-Code angezeigt.
 
 ## 📲 Installation (Android)
 
