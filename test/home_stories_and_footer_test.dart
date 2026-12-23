@@ -4,6 +4,8 @@ import 'package:easy_quill/data/models/note_model.dart';
 import 'package:easy_quill/data/services/database_backend.dart';
 import 'package:easy_quill/data/services/database_service.dart';
 import 'package:easy_quill/features/home/screens/home_screen.dart';
+import 'package:easy_quill/features/home/services/filesystem_tree_service.dart';
+import 'package:easy_quill/features/home/widgets/manuals_filesystem_tree.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,6 +82,7 @@ void main() {
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({
         'user_categories': ['Privatleben', 'Einkaufen'],
+        'manuals_tree_root_path': '',
       });
 
       final now = DateTime(2026, 12, 22, 20, 0);
@@ -185,17 +188,98 @@ void main() {
       expect(find.text('Zoe begegnet Luminos'), findsOneWidget);
       expect(find.text('Jil und der kleine Drache'), findsOneWidget);
 
-      // 6. Reiter "Benutzeranleitungen" zeigt Anleitungen & blendet Geschichten aus
+      // 6. Reiter "Benutzeranleitungen" zeigt Anleitungen & Dateisystem-Baum links
+      expect(find.byKey(const Key('manuals_filesystem_tree')), findsNothing);
       expect(find.text('Benutzeranleitungen'), findsOneWidget);
       await tester.tap(find.text('Benutzeranleitungen'));
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const Key('manuals_filesystem_tree')), findsOneWidget);
+      // Vorgeschlagene Themen-Unterordner sind sichtbar
+      expect(
+        find.byKey(const Key('fs_subfolder_Netzwerk & Hardware')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('fs_subfolder_PC & Betriebssysteme')),
+        findsOneWidget,
+      );
       expect(
         find.text('Installationsanleitung: TP-Link Powerline'),
-        findsOneWidget,
+        findsWidgets,
       );
       expect(find.text('Zoe begegnet Luminos'), findsNothing);
       expect(find.text('Einkaufsliste'), findsNothing);
+
+      // Klick auf Unterordner "Netzwerk & Hardware" filtert auf TP-Link
+      await tester.tap(
+        find.byKey(const Key('fs_subfolder_Netzwerk & Hardware')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Installationsanleitung: TP-Link Powerline'),
+        findsWidgets,
+      );
+    },
+  );
+
+  testWidgets(
+    'ManualsFilesystemTree expands nested folders and lists files',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 280,
+              child: ManualsFilesystemTree(
+                manualNotes: const [],
+                initialRootPath: '/docs',
+                listDirectoryOverride: (path, {onlyMarkdownAndText = false}) async {
+                  if (path == '/docs') {
+                    return const [
+                      FsTreeNode(
+                        name: 'Netzwerk',
+                        path: '/docs/Netzwerk',
+                        isDirectory: true,
+                      ),
+                      FsTreeNode(
+                        name: 'Handbuch.md',
+                        path: '/docs/Handbuch.md',
+                        isDirectory: false,
+                      ),
+                    ];
+                  }
+                  if (path == '/docs/Netzwerk') {
+                    return const [
+                      FsTreeNode(
+                        name: 'TP-Link.md',
+                        path: '/docs/Netzwerk/TP-Link.md',
+                        isDirectory: false,
+                      ),
+                    ];
+                  }
+                  return const [];
+                },
+                onOpenNote: (_) {},
+                onOpenLocalFile: (_, __) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Netzwerk'), findsOneWidget);
+      expect(find.text('Handbuch.md'), findsOneWidget);
+      expect(find.text('TP-Link.md'), findsNothing);
+
+      // Ordner "Netzwerk" aufklappen
+      await tester.tap(find.byKey(const Key('fs_node_/docs/Netzwerk')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('TP-Link.md'), findsOneWidget);
     },
   );
 }

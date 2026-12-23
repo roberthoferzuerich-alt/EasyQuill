@@ -1,11 +1,13 @@
-# EasyQuill v1.7.1 🪶
+# EasyQuill v1.8.0 🪶
 
-Kleines Funktions-Update von **EasyQuill** mit dem neuen Reiter **Benutzeranleitungen** in der Übersicht.
+Neues Funktions-Release von **EasyQuill** mit der **Dateisystem-Baumstruktur** und **strukturierten Themen-Unterordnern** für deine **Benutzeranleitungen**.
 
-## ✨ Neuerungen in v1.7.1
+## ✨ Neuerungen in v1.8.0
 
-- 📘 **Neuer Reiter „Benutzeranleitungen“:** Direkt neben *Geschichten* in der oberen Reiter-Leiste des Startbildschirms.
-- 🔎 **Automatische Erkennung:** Zeigt alle Notizen mit passenden Tags sowie bestehende Dokumente mit *„Anleitung“*, *„Handbuch“* oder *„Installation“* im Titel automatisch an und vergibt beim Erstellen neuer Beiträge direkt den Tag `Benutzeranleitungen`.
+- 🌳 **Dateisystem-Baumstruktur links:** Sobald der Reiter *Benutzeranleitungen* aktiv ist, erscheint auf der linken Seite automatisch eine aufklappbare Baumansicht (auf Desktop/Tablet als 260 px Seitenleiste, auf schmalen Bildschirmen kompakt oberhalb).
+- 📂 **Strukturierte Themen-Unterordner:** Vordefinierte Bereiche (*Netzwerk & Hardware*, *PC & Betriebssysteme*, *Raspberry Pi & SmartHome*, *Apps & Software*, *Projekte & Architektur*, *Archiv*) inkl. automatischer Einordnung bestehender Anleitungen, **+ Neuer Unterordner** und **1-Klick-Verschieben**.
+- 💻 **Lokale Ordner & Dateien:** Auf Desktop/Android lässt sich ein echter lokaler Ordner direkt im Baum durchsuchen; in der WebApp können lokale `.md`/`.txt`-Dateien in den Baum geladen und sofort im Editor geöffnet werden.
+- 📘 **1-Klick-Vorlage „Benutzeranleitung“:** Direkt im `+`-Menü verfügbar – inkl. Steckbrief, Voraussetzungen, Schritt-für-Schritt-Anleitung, `<!-- pagebreak -->` und Problemlösung.
 
 ## 📲 Installation (Android)
 

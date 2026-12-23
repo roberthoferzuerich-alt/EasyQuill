@@ -25,6 +25,7 @@ import '../../about/screens/about_screen.dart';
 import '../../settings/screens/android_transfer_screen.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../../theme/background_pattern_painter.dart';
+import '../widgets/manuals_filesystem_tree.dart';
 import '../widgets/note_search_delegate.dart';
 
 enum NoteSortMode {
@@ -58,6 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<NoteModel> _latestVisibleNotes = [];
   int _selectedCategoryIndex = 0;
   String? _selectedStoryLink;
+  String? _selectedManualSubfolder;
   List<String> _categories = [
     'Alle',
     _storiesCategory,
@@ -94,13 +96,78 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedCategoryIndex < _categories.length &&
       _categories[_selectedCategoryIndex] == _storiesCategory;
 
+  bool get _isManualsSelected =>
+      _selectedCategoryIndex >= 0 &&
+      _selectedCategoryIndex < _categories.length &&
+      _categories[_selectedCategoryIndex] == _manualsCategory;
+
+  void _openNoteInEditor(NoteModel note) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => note.isMarkdown
+            ? MarkdownEditorScreen(note: note)
+            : EditorScreen(note: note),
+      ),
+    ).then((_) => _loadCategories());
+  }
+
+  void _openLocalManualFile(String fileName, String content) {
+    final cleanTitle = fileName.replaceFirst(
+      RegExp(r'\.(md|markdown|txt)$', caseSensitive: false),
+      '',
+    );
+    final newNote = NoteModel(
+      title: cleanTitle.isEmpty ? fileName : cleanTitle,
+      contentJson: '',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      isMarkdown: true,
+      markdownText: content,
+      tags: _selectedManualSubfolder != null
+          ? [
+              _manualsCategory,
+              '$kManualFolderTagPrefix$_selectedManualSubfolder',
+            ]
+          : [_manualsCategory],
+    );
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MarkdownEditorScreen(note: newNote),
+      ),
+    ).then((_) => _loadCategories());
+  }
+
   List<String> _initialTagsForNewNote() {
     if (_selectedCategoryIndex == 0) return [];
     final selectedCat = _categories[_selectedCategoryIndex];
     if (selectedCat == _storiesCategory && _selectedStoryLink != null) {
       return [_storiesCategory, _selectedStoryLink!];
     }
+    if (selectedCat == _manualsCategory && _selectedManualSubfolder != null) {
+      return [
+        _manualsCategory,
+        '$kManualFolderTagPrefix$_selectedManualSubfolder',
+      ];
+    }
     return [selectedCat];
+  }
+
+  Future<void> _moveManualNoteToFolder(
+    NoteModel note,
+    String targetFolder,
+  ) async {
+    final updatedTags = note.tags
+        .where((t) => !t.startsWith(kManualFolderTagPrefix))
+        .toList();
+    if (!updatedTags.contains(_manualsCategory)) {
+      updatedTags.add(_manualsCategory);
+    }
+    updatedTags.add('$kManualFolderTagPrefix$targetFolder');
+    note.tags = updatedTags;
+    note.updatedAt = DateTime.now();
+    await _databaseService.saveNote(note);
   }
 
   bool _noteMatchesStoryName(NoteModel note, String name) {
@@ -620,7 +687,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     .toList();
 
                 // 1. Notizen nach gewählter Kategorie filtern und Liste kopieren
-                final notes = allNotes.where(_matchesCategoryFilter).toList();
+                final baseFilteredNotes = allNotes
+                    .where(_matchesCategoryFilter)
+                    .toList();
+                final notes =
+                    (_isManualsSelected && _selectedManualSubfolder != null)
+                    ? baseFilteredNotes
+                          .where(
+                            (n) =>
+                                resolveManualSubfolder(n) ==
+                                _selectedManualSubfolder,
+                          )
+                          .toList()
+                    : baseFilteredNotes;
 
                 // 2. Notizen sortieren
                 notes.sort((a, b) {
@@ -651,23 +730,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 _latestVisibleNotes = notes;
 
-                if (notes.isEmpty) {
-                  return Center(
-                    child: Text(
-                      _selectedCategoryIndex == 0
-                          ? 'Keine Notizen vorhanden.\nTippe auf das +, um eine zu erstellen!'
-                          : _isStoriesSelected && _selectedStoryLink != null
-                          ? 'Keine Geschichten für $_selectedStoryLink vorhanden.\nTippe auf +, um eine neue Geschichte zu starten!'
-                          : 'Keine Notizen in dieser Kategorie.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.grey, fontSize: 16),
-                    ),
-                  );
-                }
-
-                // Für den Start nutzen wir ein simples Grid.
-                // Später können wir das auf Staggered-Grid (EasyNotes-Style) upgraden.
-                return _isGridView
+                final Widget notesContent = notes.isEmpty
+                    ? Center(
+                        child: Text(
+                          _selectedCategoryIndex == 0
+                              ? 'Keine Notizen vorhanden.\nTippe auf das +, um eine zu erstellen!'
+                              : _isStoriesSelected && _selectedStoryLink != null
+                              ? 'Keine Geschichten für $_selectedStoryLink vorhanden.\nTippe auf +, um eine neue Geschichte zu starten!'
+                              : 'Keine Notizen in dieser Kategorie.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 16,
+                          ),
+                        ),
+                      )
+                    : _isGridView
                     ? MasonryGridView.count(
                         padding: const EdgeInsets.all(12),
                         crossAxisCount: 2,
@@ -716,14 +794,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               confirmDismiss: (direction) async {
                                 if (direction == DismissDirection.startToEnd) {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => note.isMarkdown
-                                          ? MarkdownEditorScreen(note: note)
-                                          : EditorScreen(note: note),
-                                    ),
-                                  ).then((_) => _loadCategories());
+                                  _openNoteInEditor(note);
                                   return false; // Kachel schnappt zurück
                                 }
                                 return await showDialog<bool>(
@@ -734,11 +805,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                       'Möchtest du diese Notiz in den Papierkorb verschieben?',
                                     ),
                                     actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(context, false),
-                                          child: const Text('Abbrechen'),
-                                        ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, false),
+                                        child: const Text('Abbrechen'),
+                                      ),
                                       TextButton(
                                         onPressed: () =>
                                             Navigator.pop(context, true),
@@ -763,6 +834,43 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         },
                       );
+
+                if (!_isManualsSelected) {
+                  return notesContent;
+                }
+
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final treeWidget = ManualsFilesystemTree(
+                      manualNotes: baseFilteredNotes,
+                      selectedSubfolder: _selectedManualSubfolder,
+                      onSelectSubfolder: (folder) {
+                        setState(() {
+                          _selectedManualSubfolder = folder;
+                        });
+                      },
+                      onOpenNote: _openNoteInEditor,
+                      onMoveNoteToFolder: _moveManualNoteToFolder,
+                      onOpenLocalFile: _openLocalManualFile,
+                    );
+                    if (constraints.maxWidth >= 600) {
+                      return Row(
+                        children: [
+                          SizedBox(width: 260, child: treeWidget),
+                          const VerticalDivider(width: 1, thickness: 1),
+                          Expanded(child: notesContent),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        SizedBox(height: 190, child: treeWidget),
+                        const Divider(height: 1),
+                        Expanded(child: notesContent),
+                      ],
+                    );
+                  },
+                );
               },
             ),
           ),
@@ -921,6 +1029,38 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
                     ActionChip(
+                      key: const Key('template_chip_manual'),
+                      avatar: const Icon(Icons.menu_book_outlined, size: 18),
+                      label: const Text('Benutzeranleitung'),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        final now = DateTime.now();
+                        final dateStr =
+                            '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year}';
+                        final folderLabel =
+                            _selectedManualSubfolder ?? 'Netzwerk & Hardware';
+                        _openTemplateNote(
+                          title: 'Benutzeranleitung – ',
+                          markdown:
+                              '# Gerät / Software – Kurztitel\n\n'
+                              '**Bereich:** $folderLabel  \n'
+                              '**Stand:** $dateStr  \n'
+                              '**Modell / Version:** \n\n'
+                              '## Voraussetzungen\n- \n\n'
+                              '## Schritt-für-Schritt-Anleitung\n'
+                              '1. \n'
+                              '2. \n'
+                              '3. \n\n'
+                              '<!-- pagebreak -->\n\n'
+                              '## Problemlösung & Tipps\n- **Problem:** \n  **Lösung:** \n',
+                          extraTags: [
+                            _manualsCategory,
+                            '$kManualFolderTagPrefix$folderLabel',
+                          ],
+                        );
+                      },
+                    ),
+                    ActionChip(
                       avatar: const Icon(Icons.rocket_launch_outlined, size: 18),
                       label: const Text('Projekt-Notiz'),
                       onPressed: () {
@@ -1013,6 +1153,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     _selectedCategoryIndex = index;
                     if (categoryName != _storiesCategory) {
                       _selectedStoryLink = null;
+                    }
+                    if (categoryName != _manualsCategory) {
+                      _selectedManualSubfolder = null;
                     }
                   });
                 }
@@ -2237,7 +2380,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openTemplateNote({required String title, required String markdown}) {
+  void _openTemplateNote({
+    required String title,
+    required String markdown,
+    List<String>? extraTags,
+  }) {
+    final mergedTags = <String>{
+      ..._initialTagsForNewNote(),
+      ...?extraTags,
+    }.toList();
     final newNote = NoteModel(
       title: title,
       contentJson: '',
@@ -2245,7 +2396,7 @@ class _HomeScreenState extends State<HomeScreen> {
       updatedAt: DateTime.now(),
       isMarkdown: true,
       markdownText: markdown,
-      tags: _initialTagsForNewNote(),
+      tags: mergedTags,
     );
     Navigator.push(
       context,

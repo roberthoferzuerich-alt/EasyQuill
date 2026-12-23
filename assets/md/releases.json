@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-23",
+    "title": "Dateisystem-Baumstruktur & Themen-Ordner für Benutzeranleitungen",
+    "summary": "Im Reiter „Benutzeranleitungen“ erscheint jetzt links eine Dateisystem-Baumansicht mit vordefinierten & eigenen Themen-Unterordnern, 1-Klick-Verschieben, lokaler Ordner-/Dateiansicht sowie einer neuen Vorlage „Benutzeranleitung“.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neue Dateisystem-Baumstruktur auf der linken Seite im Reiter „Benutzeranleitungen“ (auf Desktop/Tablet als Seitenleiste, auf Smartphones kompakt oberhalb)"
+      },
+      {
+        "type": "feature",
+        "text": "Strukturierte Themen-Unterordner (Netzwerk & Hardware, PC & Betriebssysteme, Raspberry Pi & SmartHome, Apps & Software, Projekte & Architektur, Archiv) inkl. automatischer Einordnung, eigener Unterordner und 1-Klick-Verschieben"
+      },
+      {
+        "type": "feature",
+        "text": "Zugriff auf lokale Ordner (Desktop/Android) bzw. lokale .md/.txt-Dateien (WebApp) direkt im Dateisystem-Baum"
+      },
+      {
+        "type": "feature",
+        "text": "Neue 1-Klick-Vorlage „Benutzeranleitung“ im +-Menü mit Steckbrief, Voraussetzungen, Schritt-für-Schritt-Anleitung, Seitenumbruch und Problemlösung"
+      }
+    ]
+  },
+  {
     "version": "1.7.1",
     "date": "2026-12-23",
     "title": "Neuer Reiter „Benutzeranleitungen“",
