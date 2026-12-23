@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.0.2",
+    "date": "2026-12-23",
+    "title": "WebApp-Speicher auf IndexedDB umgestellt (kein 5-MB-Limit mehr)",
+    "summary": "Behebt den Browser-Fehler „QuotaExceededError“ beim Übernehmen oder Speichern vieler Notizen und bebilderter Geschichten in der WebApp durch Umstellung von LocalStorage (5 MB) auf IndexedDB (hunderte MB) inkl. automatischer Datenmigration.",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "WebApp speichert Notizen und eingebettete Bilder jetzt in IndexedDB (easy_quill_db) statt im auf 5 MB begrenzten LocalStorage – kein QuotaExceededError mehr beim Importieren großer Geschichten mit Bildern"
+      },
+      {
+        "type": "improvement",
+        "text": "Automatische, nahtlose Migration bestehender LocalStorage-Daten nach IndexedDB beim ersten Öffnen"
+      }
+    ]
+  },
+  {
     "version": "2.0.1",
     "date": "2026-12-23",
     "title": "WebApp JSON-Download repariert & breitere Geschichten-Erkennung",

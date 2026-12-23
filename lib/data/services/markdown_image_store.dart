@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'web_kv_store.dart';
 
 /// Verwaltet eingebettete Bilder für Markdown-Notizen unter kurzen, lesbaren
 /// Referenzen (`eqimg://bild_...`), damit riesige Base64-Strings den
@@ -22,8 +23,25 @@ class MarkdownImageStore {
 
   static Future<void> initialize() async {
     if (_initialized) return;
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsKey);
+    String? raw;
+    if (WebKvStore.isSupported) {
+      try {
+        raw = await WebKvStore.getString(_prefsKey);
+      } catch (_) {}
+    }
+    if (raw == null || raw.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      final legacy = prefs.getString(_prefsKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        raw = legacy;
+        if (WebKvStore.isSupported) {
+          try {
+            await WebKvStore.setString(_prefsKey, legacy);
+            await prefs.remove(_prefsKey);
+          } catch (_) {}
+        }
+      }
+    }
     if (raw != null && raw.isNotEmpty) {
       try {
         final decoded = jsonDecode(raw);
@@ -42,8 +60,13 @@ class MarkdownImageStore {
   }
 
   static Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, jsonEncode(_dataUrls));
+    final encoded = jsonEncode(_dataUrls);
+    if (WebKvStore.isSupported) {
+      await WebKvStore.setString(_prefsKey, encoded);
+    } else {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefsKey, encoded);
+    }
   }
 
   /// Speichert eine `data:image/...`-URL und gibt eine kurze Referenz (`eqimg://bild_...`) zurück.

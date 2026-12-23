@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note_model.dart';
 import 'database_backend.dart';
+import 'web_kv_store.dart';
 
 DatabaseBackend createDatabaseBackend() => WebDatabaseBackend();
 
@@ -20,8 +21,28 @@ class WebDatabaseBackend implements DatabaseBackend {
 
   @override
   Future<void> initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonStr = prefs.getString(_prefsKey);
+    String? jsonStr;
+    if (WebKvStore.isSupported) {
+      try {
+        jsonStr = await WebKvStore.getString(_prefsKey);
+      } catch (_) {}
+    }
+
+    // Automatische Migration aus dem alten 5-MB-LocalStorage nach IndexedDB
+    if (jsonStr == null || jsonStr.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      final legacy = prefs.getString(_prefsKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        jsonStr = legacy;
+        if (WebKvStore.isSupported) {
+          try {
+            await WebKvStore.setString(_prefsKey, legacy);
+            await prefs.remove(_prefsKey);
+          } catch (_) {}
+        }
+      }
+    }
+
     _notes.clear();
     _nextId = 1;
     if (jsonStr != null && jsonStr.isNotEmpty) {
@@ -39,9 +60,13 @@ class WebDatabaseBackend implements DatabaseBackend {
   }
 
   Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = _notes.map((n) => n.toJson()).toList();
-    await prefs.setString(_prefsKey, jsonEncode(jsonList));
+    final encoded = jsonEncode(_notes.map((n) => n.toJson()).toList());
+    if (WebKvStore.isSupported) {
+      await WebKvStore.setString(_prefsKey, encoded);
+    } else {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefsKey, encoded);
+    }
     if (!_notesStreamController.isClosed) {
       _notesStreamController.add(List.from(_notes));
     }
@@ -92,7 +117,9 @@ class WebDatabaseBackend implements DatabaseBackend {
 
   @override
   Future<String> getStoragePath() async {
-    return 'Browser-Speicher (LocalStorage → $_prefsKey)';
+    return WebKvStore.isSupported
+        ? 'Browser-Speicher (IndexedDB → easy_quill_db)'
+        : 'Browser-Speicher (LocalStorage → $_prefsKey)';
   }
 
   @override

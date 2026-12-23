@@ -1,11 +1,11 @@
-# EasyQuill v2.0.1 🪶
+# EasyQuill v2.0.2 🪶
 
-Wichtiges Bugfix-Release für den **JSON-Export in der WebApp** sowie die **Geschichten-Filterung**.
+Wichtiges Stabilitäts-Release für die **EasyQuill WebApp** (Speicher-Upgrade auf **IndexedDB**).
 
-## 🐛 Behoben & Verbessert in v2.0.1
+## 🐛 Behoben & Verbessert in v2.0.2
 
-- 💾 **WebApp JSON-Download repariert:** Behebt den Fehler `saveFile() has not been implemented` beim Klick auf *„Alle als JSON speichern“* (sowohl in *Android ↔ WebApp kopieren* als auch im *Backup-Menü*) durch einen direkten nativen Browser-Download.
-- 📖 **Breitere Geschichten-Erkennung:** Der Reiter *Geschichten* erkennt jetzt automatisch auch Geschichten ohne `Zoe`/`Jil`-Tag anhand von Schlüsselwörtern wie *Geschichte*, *Gute-Nacht*, *Abenteuer* oder *Märchen* in Titel oder Textanfang.
+- 🗄️ **Kein `QuotaExceededError` mehr in der WebApp:** Notizen und eingebettete Bilder (`MarkdownImageStore`) werden im Browser jetzt in **IndexedDB (`easy_quill_db`)** statt im auf ~5 MB begrenzten `localStorage` gespeichert – damit passen auch viele bebilderte Gute-Nacht-Geschichten und große JSON-Importe problemlos in die WebApp.
+- 🔄 **Automatische Migration:** Alle bereits vorhandenen Notizen und Bilder aus dem bisherigen Browser-Speicher werden beim ersten Öffnen automatisch und verlustfrei nach IndexedDB übernommen.
 
 ## 📲 Installation (Android)
 
