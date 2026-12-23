@@ -45,6 +45,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const String _storiesCategory = 'Geschichten';
+  static const String _manualsCategory = 'Benutzeranleitungen';
   static const List<String> _storyLinks = ['Zoe', 'Jil'];
 
   final DatabaseService _databaseService = DatabaseService();
@@ -60,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> _categories = [
     'Alle',
     _storiesCategory,
+    _manualsCategory,
     'Privatleben',
     'Einkaufen',
   ];
@@ -83,7 +85,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     base.remove('Alle');
     base.remove(_storiesCategory);
-    return ['Alle', _storiesCategory, ...base];
+    base.remove(_manualsCategory);
+    return ['Alle', _storiesCategory, _manualsCategory, ...base];
   }
 
   bool get _isStoriesSelected =>
@@ -125,6 +128,20 @@ class _HomeScreenState extends State<HomeScreen> {
       final tagsLower = note.tags.map((t) => t.toLowerCase()).toSet();
       return tagsLower.contains(_storiesCategory.toLowerCase()) ||
           _storyLinks.any((name) => _noteMatchesStoryName(note, name));
+    }
+    if (selectedCat == _manualsCategory) {
+      final tagsLower = note.tags.map((t) => t.toLowerCase()).toSet();
+      if (tagsLower.contains(_manualsCategory.toLowerCase()) ||
+          tagsLower.contains('benutzeranleitung') ||
+          tagsLower.contains('anleitung') ||
+          tagsLower.contains('anleitungen') ||
+          tagsLower.contains('handbuch')) {
+        return true;
+      }
+      final titleLower = note.title.toLowerCase();
+      return titleLower.contains('anleitung') ||
+          titleLower.contains('handbuch') ||
+          titleLower.contains('installation');
     }
     return note.tags.contains(selectedCat);
   }
@@ -974,6 +991,14 @@ class _HomeScreenState extends State<HomeScreen> {
               avatar: categoryName == _storiesCategory
                   ? Icon(
                       Icons.auto_stories_outlined,
+                      size: 16,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.primary,
+                    )
+                  : categoryName == _manualsCategory
+                  ? Icon(
+                      Icons.menu_book_outlined,
                       size: 16,
                       color: isSelected
                           ? Theme.of(context).colorScheme.onPrimary

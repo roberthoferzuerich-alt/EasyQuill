@@ -122,6 +122,15 @@ void main() {
             markdownText: '*Eine Geschichte für Zoe*',
             tags: [],
           )..id = 4,
+          NoteModel(
+            title: 'Installationsanleitung: TP-Link Powerline',
+            contentJson: '',
+            createdAt: now,
+            updatedAt: now,
+            isMarkdown: true,
+            markdownText: 'Schritt-für-Schritt Einrichtung.',
+            tags: [],
+          )..id = 5,
         ],
       );
 
@@ -175,6 +184,18 @@ void main() {
 
       expect(find.text('Zoe begegnet Luminos'), findsOneWidget);
       expect(find.text('Jil und der kleine Drache'), findsOneWidget);
+
+      // 6. Reiter "Benutzeranleitungen" zeigt Anleitungen & blendet Geschichten aus
+      expect(find.text('Benutzeranleitungen'), findsOneWidget);
+      await tester.tap(find.text('Benutzeranleitungen'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Installationsanleitung: TP-Link Powerline'),
+        findsOneWidget,
+      );
+      expect(find.text('Zoe begegnet Luminos'), findsNothing);
+      expect(find.text('Einkaufsliste'), findsNothing);
     },
   );
 }

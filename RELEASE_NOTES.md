@@ -1,12 +1,11 @@
-# EasyQuill v1.7.0 🪶
+# EasyQuill v1.7.1 🪶
 
-Neues Funktions-Release von **EasyQuill** mit dem **Suchen & Ersetzen Dialog inklusive Undo & Redo**.
+Kleines Funktions-Update von **EasyQuill** mit dem neuen Reiter **Benutzeranleitungen** in der Übersicht.
 
-## ✨ Neuerungen in v1.7.0
+## ✨ Neuerungen in v1.7.1
 
-- 🔎 **Suchen & Ersetzen Dialog:** Direkt über das neue Symbol in der oberen Suchleiste oder das `⋮`-Menü im Markdown- und Standard-Editor erreichbar.
-- ✏️ **Einzeln & Alle ersetzen:** Mit Live-Trefferzähler, Kontext-Vorschau der aktuellen Fundstelle und Option für Groß-/Kleinschreibung.
-- ↩️ **Undo & Redo im Dialog:** Jede einzelne Ersetzung sowie komplette „Alle ersetzen“-Aktionen lassen sich jederzeit mit einem Klick rückgängig machen und wiederholen.
+- 📘 **Neuer Reiter „Benutzeranleitungen“:** Direkt neben *Geschichten* in der oberen Reiter-Leiste des Startbildschirms.
+- 🔎 **Automatische Erkennung:** Zeigt alle Notizen mit passenden Tags sowie bestehende Dokumente mit *„Anleitung“*, *„Handbuch“* oder *„Installation“* im Titel automatisch an und vergibt beim Erstellen neuer Beiträge direkt den Tag `Benutzeranleitungen`.
 
 ## 📲 Installation (Android)
 

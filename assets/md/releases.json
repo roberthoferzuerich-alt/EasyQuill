@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.7.1",
+    "date": "2026-12-23",
+    "title": "Neuer Reiter „Benutzeranleitungen“",
+    "summary": "Erweitert die Kategorien-Leiste auf dem Startbildschirm um den eigenen Reiter „Benutzeranleitungen“ mit automatischer Erkennung bestehender Anleitungen und Handbücher.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer Hauptreiter „Benutzeranleitungen“ direkt neben „Geschichten“ auf dem Startbildschirm"
+      },
+      {
+        "type": "improvement",
+        "text": "Automatische Filterung nach passenden Tags sowie nach Schlüsselwörtern im Titel („Anleitung“, „Handbuch“, „Installation“) und automatische Tag-Vergabe bei neuen Einträgen"
+      }
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-22",
     "title": "Suchen & Ersetzen Dialog mit Undo und Redo",
