@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../data/models/note_model.dart';
+import '../../../data/services/bundled_plans_service.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/pin_lock_service.dart';
 import '../../editor/screens/editor_screen.dart';
@@ -78,7 +79,14 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadPreferences();
     _loadStoragePath();
+    _seedBundledPlans();
     _notesStream = _databaseService.listenToNotes();
+  }
+
+  Future<void> _seedBundledPlans() async {
+    try {
+      await BundledPlansService.seedIfNeeded();
+    } catch (_) {}
   }
 
   List<String> _buildCategoriesList(List<String>? savedCategories) {

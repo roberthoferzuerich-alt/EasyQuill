@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-23",
+    "title": "11 benannte Implementierungspläne direkt in EasyQuill integriert",
+    "summary": "Alle gesammelten Implementierungspläne deiner Projekte wurden sauber benannt, als Assets eingebunden und erscheinen automatisch im neuen Unterordner „Benutzeranleitungen → Implementierungspläne“.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Alle 11 Implementierungspläne (Bergpfad, EasyQuill, Minesweeper Pro, NutriPoints, Solitaire, Swiss Radio App & Passwort-Generator) sauber benannt in assets/md/plans/ gebündelt"
+      },
+      {
+        "type": "feature",
+        "text": "Neuer Unterordner „Implementierungspläne“ ganz oben im Baum unter „Benutzeranleitungen“"
+      },
+      {
+        "type": "improvement",
+        "text": "Automatischer, einmaliger und duplikatfreier Import beim App-Start für WebApp und Android"
+      }
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-23",
     "title": "Dateisystem-Baumstruktur & Themen-Ordner für Benutzeranleitungen",

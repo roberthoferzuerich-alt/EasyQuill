@@ -1,0 +1,57 @@
+[
+  {
+    "title": "Bergpfad – Tour-Speicherung, Höhenprofil & Offline-Karte",
+    "file": "Bergpfad_Tour_Hoehenprofil_Offline_Karte.md",
+    "project": "Bergpfad"
+  },
+  {
+    "title": "EasyQuill – Settings-Gruppe Benutzerdefiniert",
+    "file": "EasyQuill_Settings_Gruppe_Benutzerdefiniert.md",
+    "project": "EasyQuill"
+  },
+  {
+    "title": "EasyQuill – Eigene Hintergrund-Widgets erstellen & anwenden",
+    "file": "EasyQuill_Eigene_Hintergrund_Widgets.md",
+    "project": "EasyQuill"
+  },
+  {
+    "title": "Minesweeper Pro – Flutter & sqflite Implementierungsplan",
+    "file": "Minesweeper_Pro_Flutter.md",
+    "project": "Minesweeper"
+  },
+  {
+    "title": "NutriPoints – Benutzerdefinierte Farben für Mahlzeiten",
+    "file": "NutriPoints_Farben_fuer_Mahlzeiten.md",
+    "project": "NutriPoints"
+  },
+  {
+    "title": "NutriPoints – Streak Calendar (Grüne Tage)",
+    "file": "NutriPoints_Streak_Calendar_Gruene_Tage.md",
+    "project": "NutriPoints"
+  },
+  {
+    "title": "NutriPoints – Master-Implementierungsplan Erweiterungen",
+    "file": "NutriPoints_Master_Erweiterungen.md",
+    "project": "NutriPoints"
+  },
+  {
+    "title": "Solitaire – Sehr einfach (Kinder)-Modus für Enkelkinder",
+    "file": "Solitaire_Kinder_Modus_Enkelkinder.md",
+    "project": "Solitaire"
+  },
+  {
+    "title": "Solitaire – Klondike Solitaire Flutter App",
+    "file": "Solitaire_Klondike_Flutter.md",
+    "project": "Solitaire"
+  },
+  {
+    "title": "Swiss Radio App – Implementierungsplan",
+    "file": "Swiss_Radio_App.md",
+    "project": "Swiss Radio"
+  },
+  {
+    "title": "Passwort-Generator – Laravel & REST-API Implementierungsplan",
+    "file": "Passwort_Generator_Laravel_REST_API.md",
+    "project": "Passwort-Generator"
+  }
+]

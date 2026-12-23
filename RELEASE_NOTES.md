@@ -1,13 +1,12 @@
-# EasyQuill v1.8.0 🪶
+# EasyQuill v1.9.0 🪶
 
-Neues Funktions-Release von **EasyQuill** mit der **Dateisystem-Baumstruktur** und **strukturierten Themen-Unterordnern** für deine **Benutzeranleitungen**.
+Neues Funktions-Release von **EasyQuill** mit allen **11 sauber benannten Implementierungsplänen** direkt integriert unter **Benutzeranleitungen → Implementierungspläne**.
 
-## ✨ Neuerungen in v1.8.0
+## ✨ Neuerungen in v1.9.0
 
-- 🌳 **Dateisystem-Baumstruktur links:** Sobald der Reiter *Benutzeranleitungen* aktiv ist, erscheint auf der linken Seite automatisch eine aufklappbare Baumansicht (auf Desktop/Tablet als 260 px Seitenleiste, auf schmalen Bildschirmen kompakt oberhalb).
-- 📂 **Strukturierte Themen-Unterordner:** Vordefinierte Bereiche (*Netzwerk & Hardware*, *PC & Betriebssysteme*, *Raspberry Pi & SmartHome*, *Apps & Software*, *Projekte & Architektur*, *Archiv*) inkl. automatischer Einordnung bestehender Anleitungen, **+ Neuer Unterordner** und **1-Klick-Verschieben**.
-- 💻 **Lokale Ordner & Dateien:** Auf Desktop/Android lässt sich ein echter lokaler Ordner direkt im Baum durchsuchen; in der WebApp können lokale `.md`/`.txt`-Dateien in den Baum geladen und sofort im Editor geöffnet werden.
-- 📘 **1-Klick-Vorlage „Benutzeranleitung“:** Direkt im `+`-Menü verfügbar – inkl. Steckbrief, Voraussetzungen, Schritt-für-Schritt-Anleitung, `<!-- pagebreak -->` und Problemlösung.
+- 📋 **11 Implementierungspläne direkt an Bord:** Alle Pläne deiner Projekte (*Bergpfad*, *EasyQuill*, *Minesweeper Pro*, *NutriPoints*, *Solitaire*, *Swiss Radio App* und *Passwort-Generator*) wurden sauber benannt und fest in EasyQuill eingebunden.
+- 📂 **Neuer Unterordner „Implementierungspläne“:** Erscheint direkt ganz oben im Dateisystem-Baum unter *Benutzeranleitungen* – sowohl in der WebApp als auch auf Android.
+- 🔄 **Automatisch & duplikatfrei:** Beim ersten Start werden alle 11 Pläne automatisch einmalig als Markdown-Dokumente eingetragen, sodass du sie direkt durchsuchen, bearbeiten und als PDF drucken kannst.
 
 ## 📲 Installation (Android)
 

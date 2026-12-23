@@ -8,6 +8,7 @@ import '../services/filesystem_tree_service.dart';
 
 /// Standard-Unterordner für den Reiter „Benutzeranleitungen“.
 const List<String> kDefaultManualFolders = [
+  'Implementierungspläne',
   'Netzwerk & Hardware',
   'PC & Betriebssysteme',
   'Raspberry Pi & SmartHome',
@@ -124,6 +125,7 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
 
   /// Aufgeklappte Themen-Unterordner im App-Baum
   final Set<String> _expandedSubfolders = {
+    'Implementierungspläne',
     'Netzwerk & Hardware',
     'PC & Betriebssysteme',
     'Raspberry Pi & SmartHome',

@@ -83,6 +83,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'user_categories': ['Privatleben', 'Einkaufen'],
         'manuals_tree_root_path': '',
+        'bundled_plans_seeded_v1': true,
       });
 
       final now = DateTime(2026, 12, 22, 20, 0);
