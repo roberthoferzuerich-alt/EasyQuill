@@ -298,6 +298,33 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('TP-Link.md'), findsOneWidget);
+
+      // Releases-Knoten im Baum aufklappen und Detail-Dialog öffnen
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+
+      final relLabel = tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('fs_releases_root')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data;
+      expect(relLabel, startsWith('Releases ('));
+      expect(relLabel, isNot('Releases (0)'));
+
+      await tester.tap(find.byKey(const Key('fs_releases_root')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fs_release_1.9.1')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('fs_release_1.9.1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Version 1.9.1'), findsOneWidget);
+      expect(find.text('Alle Releases öffnen'), findsOneWidget);
     },
   );
 }

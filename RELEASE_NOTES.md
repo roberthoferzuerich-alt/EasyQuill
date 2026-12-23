@@ -1,11 +1,11 @@
-# EasyQuill v1.9.1 🪶
+# EasyQuill v1.9.2 🪶
 
-Kleines Komfort-Update von **EasyQuill** für den Reiter **Benutzeranleitungen**.
+Kleines Funktions-Update von **EasyQuill** für den linken Dateisystem-Baum.
 
-## ✨ Verbesserungen in v1.9.1
+## ✨ Neuerungen in v1.9.2
 
-- ↔️ **Verstellbare Trennlinie:** Die Trennlinie zwischen dem Dateisystem-Baum links und dem Hauptfenster lässt sich jetzt stufenlos per Ziehen verschieben (Doppelklick setzt sie auf die Standardbreite von `260 px` zurück).
-- 💾 **Breite wird gemerkt:** Deine Wunschbreite bleibt auch nach einem Neustart erhalten.
+- 🏷️ **Neuer „Releases“-Knoten im Baum:** Alle EasyQuill-Releases erscheinen jetzt direkt aufklappbar im linken Dateisystem-Baum (automatisch aus `assets/md/releases.json` geladen).
+- 📋 **Direkte Release-Details per Klick:** Ein Klick auf ein Release zeigt sofort Datum, Zusammenfassung und alle Änderungen (`Neu` / `Verbessert` / `Behoben`) sowie den direkten Sprung zur kompletten Release-Übersicht.
 
 ## 📲 Installation (Android)
 

@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.9.2",
+    "date": "2026-12-23",
+    "title": "Releases-Knoten direkt im Dateisystem-Baum",
+    "summary": "Im Dateisystem-Baum auf der linken Seite erscheint jetzt ein eigener aufklappbarer Knoten „Releases“ mit allen EasyQuill-Versionen und direkter Detailansicht per Klick.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer aufklappbarer „Releases“-Knoten im linken Dateisystem-Baum, automatisch gespeist aus assets/md/releases.json"
+      },
+      {
+        "type": "feature",
+        "text": "Klick auf eine Version im Baum öffnet einen kompakten Release-Detail-Dialog mit Datum, Zusammenfassung, farblich markierten Änderungen und Direktlink zu allen Releases"
+      }
+    ]
+  },
+  {
     "version": "1.9.1",
     "date": "2026-12-23",
     "title": "Verstellbare Trennlinie im Dateisystem-Baum",

@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/models/note_model.dart';
+import '../../releases/screens/release_screen.dart';
 import '../services/filesystem_tree_service.dart';
 
 /// Standard-Unterordner für den Reiter „Benutzeranleitungen“.
@@ -121,7 +123,11 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
   bool _isLoading = false;
   bool _onlyMarkdownAndText = true;
   bool _appFolderExpanded = true;
+  bool _releasesFolderExpanded = false;
   bool _localFolderExpanded = true;
+
+  /// Future für die geladenen Releases aus `assets/md/releases.json`
+  late final Future<List<Map<String, dynamic>>> _releasesFuture;
 
   /// Aufgeklappte Themen-Unterordner im App-Baum
   final Set<String> _expandedSubfolders = {
@@ -154,7 +160,179 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
   void initState() {
     super.initState();
     _loadCustomFolders();
+    _releasesFuture = _loadReleases();
     _initRoot();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadReleases() async {
+    try {
+      final raw = await rootBundle.loadString(
+        'assets/md/releases.json',
+        cache: false,
+      );
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (e) {
+      debugPrint('ManualsFilesystemTree: Releases load error: $e');
+      return const [];
+    }
+  }
+
+  String _formatIsoDate(String iso) {
+    final parts = iso.split('-');
+    if (parts.length == 3) {
+      return '${parts[2]}.${parts[1]}.${parts[0]}';
+    }
+    return iso;
+  }
+
+  void _showReleaseDetails(Map<String, dynamic> release, bool isLatest) {
+    final version = release['version']?.toString() ?? '';
+    final date = _formatIsoDate(release['date']?.toString() ?? '');
+    final title = release['title']?.toString() ?? '';
+    final summary = release['summary']?.toString() ?? '';
+    final changes = (release['changes'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final colorScheme = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          title: Row(
+            children: [
+              Icon(Icons.new_releases_outlined, color: colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Version $version',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (isLatest)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Aktuell',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (date.isNotEmpty)
+                    Text(
+                      'Stand: $date',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (title.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  if (summary.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(summary, style: const TextStyle(fontSize: 13.5)),
+                  ],
+                  if (changes.isNotEmpty) ...[
+                    const Divider(height: 20),
+                    for (final change in changes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildChangeBadge(
+                              change['type']?.toString() ?? 'improvement',
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                change['text']?.toString() ?? '',
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ReleaseScreen(),
+                  ),
+                );
+              },
+              child: const Text('Alle Releases öffnen'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Schließen'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildChangeBadge(String type) {
+    final (label, color) = switch (type) {
+      'feature' => ('Neu', Colors.green),
+      'fix' => ('Behoben', Colors.orange),
+      _ => ('Verbessert', Colors.blue),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+          color: color.shade700,
+        ),
+      ),
+    );
   }
 
   Future<void> _loadCustomFolders() async {
@@ -764,6 +942,70 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
 
                 const Divider(height: 14, indent: 8, endIndent: 8),
 
+                // 2. Releases-Knoten mit allen Versionen aus assets/md/releases.json
+                FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _releasesFuture,
+                  builder: (context, snapshot) {
+                    final releases = snapshot.data ?? const [];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InkWell(
+                          key: const Key('fs_releases_root'),
+                          onTap: () => setState(
+                            () => _releasesFolderExpanded =
+                                !_releasesFolderExpanded,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _releasesFolderExpanded
+                                      ? Icons.keyboard_arrow_down
+                                      : Icons.keyboard_arrow_right,
+                                  size: 16,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.new_releases_outlined,
+                                  size: 16,
+                                  color: colorScheme.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Releases (${releases.length})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (_releasesFolderExpanded)
+                          for (var idx = 0; idx < releases.length; idx++)
+                            _buildReleaseRow(
+                              release: releases[idx],
+                              isLatest: idx == 0,
+                              colorScheme: colorScheme,
+                            ),
+                      ],
+                    );
+                  },
+                ),
+
+                const Divider(height: 14, indent: 8, endIndent: 8),
+
                 // 2. Lokales Dateisystem (Native: echter Ordnerbaum | Web: geladene Dateien)
                 if (_canBrowseNative) ...[
                   InkWell(
@@ -990,6 +1232,48 @@ class _ManualsFilesystemTreeState extends State<ManualsFilesystemTree> {
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReleaseRow({
+    required Map<String, dynamic> release,
+    required bool isLatest,
+    required ColorScheme colorScheme,
+  }) {
+    final version = release['version']?.toString() ?? '';
+    final title = release['title']?.toString() ?? '';
+    return InkWell(
+      key: Key('fs_release_$version'),
+      onTap: () => _showReleaseDetails(release, isLatest),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(26, 4, 8, 4),
+        child: Row(
+          children: [
+            Icon(
+              isLatest ? Icons.star_rounded : Icons.label_outline,
+              size: 14,
+              color: isLatest
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Tooltip(
+                message: 'v$version – $title',
+                child: Text(
+                  'v$version – $title',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isLatest ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
