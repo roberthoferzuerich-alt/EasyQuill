@@ -1,12 +1,11 @@
-# EasyQuill v1.9.0 🪶
+# EasyQuill v1.9.1 🪶
 
-Neues Funktions-Release von **EasyQuill** mit allen **11 sauber benannten Implementierungsplänen** direkt integriert unter **Benutzeranleitungen → Implementierungspläne**.
+Kleines Komfort-Update von **EasyQuill** für den Reiter **Benutzeranleitungen**.
 
-## ✨ Neuerungen in v1.9.0
+## ✨ Verbesserungen in v1.9.1
 
-- 📋 **11 Implementierungspläne direkt an Bord:** Alle Pläne deiner Projekte (*Bergpfad*, *EasyQuill*, *Minesweeper Pro*, *NutriPoints*, *Solitaire*, *Swiss Radio App* und *Passwort-Generator*) wurden sauber benannt und fest in EasyQuill eingebunden.
-- 📂 **Neuer Unterordner „Implementierungspläne“:** Erscheint direkt ganz oben im Dateisystem-Baum unter *Benutzeranleitungen* – sowohl in der WebApp als auch auf Android.
-- 🔄 **Automatisch & duplikatfrei:** Beim ersten Start werden alle 11 Pläne automatisch einmalig als Markdown-Dokumente eingetragen, sodass du sie direkt durchsuchen, bearbeiten und als PDF drucken kannst.
+- ↔️ **Verstellbare Trennlinie:** Die Trennlinie zwischen dem Dateisystem-Baum links und dem Hauptfenster lässt sich jetzt stufenlos per Ziehen verschieben (Doppelklick setzt sie auf die Standardbreite von `260 px` zurück).
+- 💾 **Breite wird gemerkt:** Deine Wunschbreite bleibt auch nach einem Neustart erhalten.
 
 ## 📲 Installation (Android)
 

@@ -61,6 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedCategoryIndex = 0;
   String? _selectedStoryLink;
   String? _selectedManualSubfolder;
+  double _manualsSidebarWidth = 260.0;
+  double _manualsSidebarHeight = 190.0;
+  bool _isDraggingManualsDivider = false;
   List<String> _categories = [
     'Alle',
     _storiesCategory,
@@ -241,6 +244,8 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _isGridView = prefs.getBool('isGridView') ?? true;
       _dateFormat = prefs.getString('dateFormat') ?? 'DD.MM.YYYY';
+      _manualsSidebarWidth =
+          (prefs.getDouble('manuals_sidebar_width') ?? 260.0).clamp(180.0, 520.0);
       _sortMode = savedIndex >= 0 && savedIndex < NoteSortMode.values.length
           ? NoteSortMode.values[savedIndex]
           : NoteSortMode.updatedAtDesc;
@@ -862,18 +867,139 @@ class _HomeScreenState extends State<HomeScreen> {
                       onOpenLocalFile: _openLocalManualFile,
                     );
                     if (constraints.maxWidth >= 600) {
+                      final maxSidebarWidth =
+                          (constraints.maxWidth * 0.6).clamp(220.0, 560.0);
+                      final effectiveWidth = _manualsSidebarWidth.clamp(
+                        180.0,
+                        maxSidebarWidth,
+                      );
+                      final colorScheme = Theme.of(context).colorScheme;
                       return Row(
                         children: [
-                          SizedBox(width: 260, child: treeWidget),
-                          const VerticalDivider(width: 1, thickness: 1),
+                          SizedBox(
+                            key: const Key('manuals_sidebar_container'),
+                            width: effectiveWidth,
+                            child: treeWidget,
+                          ),
+                          MouseRegion(
+                            cursor: SystemMouseCursors.resizeColumn,
+                            child: GestureDetector(
+                              key: const Key('manuals_sidebar_divider'),
+                              behavior: HitTestBehavior.opaque,
+                              onHorizontalDragStart: (_) {
+                                setState(
+                                  () => _isDraggingManualsDivider = true,
+                                );
+                              },
+                              onHorizontalDragUpdate: (details) {
+                                setState(() {
+                                  _manualsSidebarWidth =
+                                      (_manualsSidebarWidth + details.delta.dx)
+                                          .clamp(180.0, maxSidebarWidth);
+                                });
+                              },
+                              onHorizontalDragEnd: (_) async {
+                                setState(
+                                  () => _isDraggingManualsDivider = false,
+                                );
+                                final prefs =
+                                    await SharedPreferences.getInstance();
+                                await prefs.setDouble(
+                                  'manuals_sidebar_width',
+                                  _manualsSidebarWidth,
+                                );
+                              },
+                              onDoubleTap: () async {
+                                setState(() => _manualsSidebarWidth = 260.0);
+                                final prefs =
+                                    await SharedPreferences.getInstance();
+                                await prefs.setDouble(
+                                  'manuals_sidebar_width',
+                                  260.0,
+                                );
+                              },
+                              child: Tooltip(
+                                message:
+                                    'Ziehen zum Verstellen (Doppelklick: Standardbreite)',
+                                child: Container(
+                                  width: 8,
+                                  color: _isDraggingManualsDivider
+                                      ? colorScheme.primary.withValues(
+                                          alpha: 0.12,
+                                        )
+                                      : Colors.transparent,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      VerticalDivider(
+                                        width: 1,
+                                        thickness: _isDraggingManualsDivider
+                                            ? 2
+                                            : 1,
+                                        color: _isDraggingManualsDivider
+                                            ? colorScheme.primary
+                                            : Theme.of(context).dividerColor,
+                                      ),
+                                      Container(
+                                        width: 4,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: _isDraggingManualsDivider
+                                              ? colorScheme.primary
+                                              : colorScheme.outlineVariant,
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                           Expanded(child: notesContent),
                         ],
                       );
                     }
+                    final maxHeight = (constraints.maxHeight * 0.6).clamp(
+                      140.0,
+                      360.0,
+                    );
+                    final effectiveHeight = _manualsSidebarHeight.clamp(
+                      120.0,
+                      maxHeight,
+                    );
+                    final colorScheme = Theme.of(context).colorScheme;
                     return Column(
                       children: [
-                        SizedBox(height: 190, child: treeWidget),
-                        const Divider(height: 1),
+                        SizedBox(height: effectiveHeight, child: treeWidget),
+                        MouseRegion(
+                          cursor: SystemMouseCursors.resizeRow,
+                          child: GestureDetector(
+                            key: const Key('manuals_sidebar_divider'),
+                            behavior: HitTestBehavior.opaque,
+                            onVerticalDragUpdate: (details) {
+                              setState(() {
+                                _manualsSidebarHeight =
+                                    (_manualsSidebarHeight + details.delta.dy)
+                                        .clamp(120.0, maxHeight);
+                              });
+                            },
+                            child: Container(
+                              height: 10,
+                              alignment: Alignment.center,
+                              child: Container(
+                                width: 40,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: colorScheme.outlineVariant,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                         Expanded(child: notesContent),
                       ],
                     );

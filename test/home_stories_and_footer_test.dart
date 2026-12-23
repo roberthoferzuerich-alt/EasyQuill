@@ -221,6 +221,23 @@ void main() {
         find.text('Installationsanleitung: TP-Link Powerline'),
         findsWidgets,
       );
+
+      // 7. Trennlinie zwischen Navigation und Hauptfenster lässt sich verstellen
+      final sidebarBefore = tester.getSize(
+        find.byKey(const Key('manuals_sidebar_container')),
+      );
+      expect(sidebarBefore.width, 260.0);
+
+      await tester.drag(
+        find.byKey(const Key('manuals_sidebar_divider')),
+        const Offset(80, 0),
+      );
+      await tester.pumpAndSettle();
+
+      final sidebarAfter = tester.getSize(
+        find.byKey(const Key('manuals_sidebar_container')),
+      );
+      expect(sidebarAfter.width, greaterThan(sidebarBefore.width));
     },
   );
 

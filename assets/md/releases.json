@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.9.1",
+    "date": "2026-12-23",
+    "title": "Verstellbare Trennlinie im Dateisystem-Baum",
+    "summary": "Die Trennlinie zwischen dem Dateisystem-Baum (Benutzeranleitungen) und dem Hauptfenster lässt sich jetzt stufenlos per Ziehen verstellen und dauerhaft speichern.",
+    "changes": [
+      {
+        "type": "improvement",
+        "text": "Stufenlos ziehbare Trennlinie mit Griff-Indikator zwischen Dateisystem-Navigation und Notizen-Ansicht (inkl. Doppelklick zum Zurücksetzen auf 260 px)"
+      },
+      {
+        "type": "improvement",
+        "text": "Gewählte Breite der Seitenleiste wird automatisch gespeichert und beim nächsten Start wiederhergestellt"
+      }
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-23",
     "title": "11 benannte Implementierungspläne direkt in EasyQuill integriert",
