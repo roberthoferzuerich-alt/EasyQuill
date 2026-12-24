@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/pi_sync_service.dart';
 import '../../../data/services/web_file_download.dart';
 
 class AndroidTransferScreen extends StatefulWidget {
@@ -20,6 +21,8 @@ class AndroidTransferScreen extends StatefulWidget {
 class _AndroidTransferScreenState extends State<AndroidTransferScreen> {
   final DatabaseService _databaseService = DatabaseService();
   final TextEditingController _pasteController = TextEditingController();
+  final TextEditingController _piUrlController = TextEditingController();
+  final TextEditingController _piTokenController = TextEditingController();
 
   List<NoteModel> _parsedNotes = [];
   final Set<int> _selectedIndices = {};
@@ -28,9 +31,105 @@ class _AndroidTransferScreenState extends State<AndroidTransferScreen> {
   String? _statusError;
 
   @override
+  void initState() {
+    super.initState();
+    _loadPiConfig();
+  }
+
+  Future<void> _loadPiConfig() async {
+    final cfg = await PiSyncService.loadConfig();
+    if (!mounted) return;
+    _piUrlController.text = cfg.url;
+    _piTokenController.text = cfg.token;
+  }
+
+  @override
   void dispose() {
     _pasteController.dispose();
+    _piUrlController.dispose();
+    _piTokenController.dispose();
     super.dispose();
+  }
+
+  Future<void> _uploadToRaspberryPi() async {
+    final url = _piUrlController.text.trim();
+    final token = _piTokenController.text.trim();
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Bitte zuerst die Raspberry-Pi-URL eingeben (z. B. http://192.168.1.50:8765).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isBusy = true;
+      _statusError = null;
+    });
+    try {
+      await PiSyncService.saveConfig(url: url, token: token);
+      final jsonStr = await DatabaseService.exportNotesToJson();
+      final result = await PiSyncService.uploadJson(
+        baseUrl: url,
+        jsonPayload: jsonStr,
+        token: token,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${result.count} ${result.count == 1 ? 'Beitrag' : 'Beiträge'} in ${result.savedTo} auf dem Raspberry Pi gespeichert!',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Pi-Sync Senden fehlgeschlagen: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
+  Future<void> _downloadFromRaspberryPi() async {
+    final url = _piUrlController.text.trim();
+    final token = _piTokenController.text.trim();
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Bitte zuerst die Raspberry-Pi-URL eingeben (z. B. http://192.168.1.50:8765).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isBusy = true;
+      _statusError = null;
+    });
+    try {
+      await PiSyncService.saveConfig(url: url, token: token);
+      final jsonStr = await PiSyncService.downloadJson(
+        baseUrl: url,
+        token: token,
+      );
+      if (!mounted) return;
+      await _loadFromJsonString(jsonStr, sourceLabel: 'Raspberry Pi (/tmp)');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isBusy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Pi-Sync Laden fehlgeschlagen: $e')),
+      );
+    }
   }
 
   String _noteFingerprint(NoteModel n) {
@@ -326,6 +425,96 @@ class _AndroidTransferScreenState extends State<AndroidTransferScreen> {
                         '• Exportieren: Speichere/teile alle Beiträge als JSON-Datei, kopiere sie in die Zwischenablage oder halte eine einzelne Notiz gedrückt → „Für Android/WebApp kopieren“.\n'
                         '• Übernehmen: Lade die JSON-Datei oder füge den kopierten Text auf dem Zielgerät ein, wähle die gewünschten Beiträge aus und übernimm sie 1:1 (inkl. Duplikat-Schutz).',
                         style: TextStyle(fontSize: 13, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Heimnetz-Sync über Raspberry Pi (/tmp/easyquill_sync.json)
+              Card(
+                key: const Key('pi_sync_card'),
+                elevation: 1,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.router_outlined,
+                            color: colorScheme.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Heimnetz-Sync (Raspberry Pi /tmp)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Speichert alle Beiträge direkt in /tmp/easyquill_sync.json auf deinem Raspberry Pi (Skript: server/easyquill_pi_sync.py) und lädt sie per 1-Klick auf dem Tablet oder PC.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        key: const Key('pi_sync_url_field'),
+                        controller: _piUrlController,
+                        decoration: const InputDecoration(
+                          labelText: 'Raspberry Pi URL',
+                          hintText: 'z. B. http://192.168.1.50:8765',
+                          prefixIcon: Icon(Icons.dns_outlined, size: 19),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        keyboardType: TextInputType.url,
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        key: const Key('pi_sync_token_field'),
+                        controller: _piTokenController,
+                        decoration: const InputDecoration(
+                          labelText: 'PIN / Token (optional)',
+                          hintText: 'Falls --token am Pi gesetzt ist',
+                          prefixIcon: Icon(Icons.key_outlined, size: 19),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        obscureText: true,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            key: const Key('pi_sync_upload_button'),
+                            onPressed: _isBusy ? null : _uploadToRaspberryPi,
+                            icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                            label: const Text('An Raspberry Pi senden'),
+                          ),
+                          OutlinedButton.icon(
+                            key: const Key('pi_sync_download_button'),
+                            onPressed: _isBusy ? null : _downloadFromRaspberryPi,
+                            icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                            label: const Text('Vom Raspberry Pi laden'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

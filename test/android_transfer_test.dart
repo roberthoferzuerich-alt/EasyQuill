@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:easy_quill/data/models/note_model.dart';
 import 'package:easy_quill/data/services/database_backend.dart';
 import 'package:easy_quill/data/services/database_service.dart';
+import 'package:easy_quill/data/services/pi_sync_service.dart';
 import 'package:easy_quill/features/settings/screens/android_transfer_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _InMemoryBackend implements DatabaseBackend {
@@ -126,6 +130,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Android ↔ WebApp kopieren'), findsOneWidget);
+    expect(find.byKey(const Key('pi_sync_card')), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -450));
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('transfer_paste_field')), json);
     await tester.ensureVisible(find.byKey(const Key('transfer_parse_button')));
@@ -138,5 +146,46 @@ void main() {
 
     expect(find.text('Vom Tablet kopiert'), findsOneWidget);
     expect(find.text('1 Beitrag übernehmen'), findsOneWidget);
+  });
+
+  test('PiSyncService uploads and downloads JSON with token header', () async {
+    String? storedBody;
+    String? receivedToken;
+
+    final mockClient = MockClient((request) async {
+      receivedToken = request.headers['X-EasyQuill-Token'];
+      if (request.method == 'POST' && request.url.path == '/sync') {
+        storedBody = request.body;
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'count': 2,
+            'savedTo': '/tmp/easyquill_sync.json',
+          }),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == '/sync') {
+        return http.Response(storedBody ?? '{}', 200);
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final uploadRes = await PiSyncService.uploadJson(
+      baseUrl: 'http://192.168.1.50:8765/',
+      jsonPayload: '{"notes":[{"title":"Test"}]}',
+      token: 'geheim',
+      client: mockClient,
+    );
+    expect(uploadRes.count, 2);
+    expect(uploadRes.savedTo, '/tmp/easyquill_sync.json');
+    expect(receivedToken, 'geheim');
+
+    final downloaded = await PiSyncService.downloadJson(
+      baseUrl: 'http://192.168.1.50:8765',
+      token: 'geheim',
+      client: mockClient,
+    );
+    expect(downloaded, '{"notes":[{"title":"Test"}]}');
   });
 }

@@ -1,5 +1,25 @@
 [
   {
+    "version": "2.1.0",
+    "date": "2026-12-24",
+    "title": "Heimnetz-Sync über Raspberry Pi (/tmp/easyquill_sync.json)",
+    "summary": "Neue 1-Klick-Übertragung zwischen PC-WebApp und Android-Tablet über das eigene Heimnetz via Raspberry Pi (/tmp/easyquill_sync.json) – komplett ohne Cloud.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neue Karte „Heimnetz-Sync (Raspberry Pi /tmp)“ unter Android ↔ WebApp kopieren mit gespeicherter Server-URL, optionalem PIN/Token sowie 1-Klick „An Raspberry Pi senden“ & „Vom Raspberry Pi laden“"
+      },
+      {
+        "type": "feature",
+        "text": "Fertiger, abhängigkeitsfreier Python-3-Sync-Server (server/easyquill_pi_sync.py) inkl. Kurzanleitung (server/README_RASPBERRY_PI.md) mit atomarem Schreiben nach /tmp/easyquill_sync.json, CORS & optionalem HTTPS"
+      },
+      {
+        "type": "improvement",
+        "text": "AndroidManifest für lokalen Heimnetz-Zugriff (INTERNET & usesCleartextTraffic) freigeschaltet"
+      }
+    ]
+  },
+  {
     "version": "2.0.2",
     "date": "2026-12-23",
     "title": "WebApp-Speicher auf IndexedDB umgestellt (kein 5-MB-Limit mehr)",
