@@ -62,7 +62,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('markdown_search_bar')), findsNothing);
 
-      // Seitenumbruch über Toolbar einfügen und in Vorschau prüfen
+      // Seitenumbruch über Toolbar einfügen und in Vorschau inkl. Seitennummer prüfen
       await tester.ensureVisible(
         find.byKey(const Key('markdown_pagebreak_button')),
       );
@@ -72,6 +72,43 @@ void main() {
         find.byKey(const Key('preview_pagebreak_indicator')),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const Key('preview_pagebreak_number_2')),
+        findsOneWidget,
+      );
+      expect(find.text('Seite 2 / 2'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MarkdownEditorScreen shows sequential page numbers next to multiple pagebreaks',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final note = NoteModel(
+        title: 'Mehrseitige Geschichte',
+        contentJson: '',
+        createdAt: DateTime(2026, 12, 27),
+        updatedAt: DateTime(2026, 12, 27),
+        isMarkdown: true,
+        markdownText:
+            '# Kapitel 1\n\nSeite eins.\n\n<!-- pagebreak -->\n\n# Kapitel 2\n\nSeite zwei.\n\n<!-- pagebreak -->\n\n# Kapitel 3\n\nSeite drei.',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: MarkdownEditorScreen(note: note)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('preview_pagebreak_indicator')),
+        findsNWidgets(2),
+      );
+      expect(find.text('Seite 2 / 3'), findsOneWidget);
+      expect(find.text('Seite 3 / 3'), findsOneWidget);
     },
   );
 

@@ -669,42 +669,6 @@ class WrappingMarkdownPreview extends StatelessWidget {
     multiLine: true,
   );
 
-  Widget _buildPageBreakIndicator() {
-    final muted = textColor.withValues(alpha: 0.45);
-    return Padding(
-      key: const Key('preview_pagebreak_indicator'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(child: Divider(color: muted, thickness: 1)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.insert_page_break_outlined,
-                  size: 14,
-                  color: muted,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'Seitenumbruch',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontStyle: FontStyle.italic,
-                    color: muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(child: Divider(color: muted, thickness: 1)),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // Schneller Pfad: Wenn weder float-Bilder noch Seitenumbrüche vorhanden sind, Standard-Markdown nutzen
@@ -719,13 +683,18 @@ class WrappingMarkdownPreview extends StatelessWidget {
     }
 
     final blocks = _parseFlowBlocks(data);
+    final totalPages = blocks.where((b) => b.isPageBreak).length + 1;
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: blocks.length,
       itemBuilder: (context, index) {
         final block = blocks[index];
         if (block.isPageBreak) {
-          return _buildPageBreakIndicator();
+          return PageBreakDivider(
+            pageNumber: block.pageNumberAfterBreak ?? 2,
+            totalPages: totalPages,
+            textColor: textColor,
+          );
         }
         if (block.floatSpec == null) {
           return Padding(
@@ -798,10 +767,18 @@ class WrappingMarkdownPreview extends StatelessWidget {
     }
 
     var i = 0;
+    var currentPage = 1;
     while (i < lines.length) {
       if (_pageBreakRegex.hasMatch(lines[i])) {
         flushBuffer();
-        blocks.add(const _FlowBlock(markdownText: '', isPageBreak: true));
+        currentPage++;
+        blocks.add(
+          _FlowBlock(
+            markdownText: '',
+            isPageBreak: true,
+            pageNumberAfterBreak: currentPage,
+          ),
+        );
         i++;
         continue;
       }
@@ -842,15 +819,93 @@ class WrappingMarkdownPreview extends StatelessWidget {
   }
 }
 
+/// Zeigt in der Markdown-Vorschau einen Seitenumbruch inkl. Seitennummer-Badge
+/// (z. B. „Seitenumbruch“ + „Seite 2 / 3“).
+class PageBreakDivider extends StatelessWidget {
+  final int pageNumber;
+  final int totalPages;
+  final Color textColor;
+
+  const PageBreakDivider({
+    super.key,
+    required this.pageNumber,
+    required this.totalPages,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = textColor.withValues(alpha: 0.48);
+    final badgeBg = textColor.withValues(alpha: 0.08);
+    final badgeBorder = textColor.withValues(alpha: 0.2);
+
+    return Padding(
+      key: const Key('preview_pagebreak_indicator'),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: muted, thickness: 1)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.insert_page_break_outlined,
+                  size: 14,
+                  color: muted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Seitenumbruch',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontStyle: FontStyle.italic,
+                    color: muted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  key: Key('preview_pagebreak_number_$pageNumber'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: badgeBorder),
+                  ),
+                  child: Text(
+                    'Seite $pageNumber / $totalPages',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: textColor.withValues(alpha: 0.72),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: Divider(color: muted, thickness: 1)),
+        ],
+      ),
+    );
+  }
+}
+
 class _FlowBlock {
   final FloatingImageSpec? floatSpec;
   final String markdownText;
   final bool isPageBreak;
+  final int? pageNumberAfterBreak;
 
   const _FlowBlock({
     this.floatSpec,
     required this.markdownText,
     this.isPageBreak = false,
+    this.pageNumberAfterBreak,
   });
 }
 

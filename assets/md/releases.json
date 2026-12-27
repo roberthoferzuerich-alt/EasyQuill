@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.3.1",
+    "date": "2026-12-27",
+    "title": "Seitennummer-Badge neben jedem Seitenumbruch in der Vorschau",
+    "summary": "Neben jedem Seitenumbruch in der Markdown-Vorschau zeigt das neue PageBreakDivider-Widget jetzt automatisch die aktuelle Seitennummer als kompakte Plakette an (z. B. „Seite 2 / 3“).",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neues PageBreakDivider-Widget in der Markdown-Vorschau mit automatischer Seitennummer („Seite 2 / N“, „Seite 3 / N“, …) direkt neben dem Seitenumbruch-Hinweis"
+      }
+    ]
+  },
+  {
     "version": "2.3.0",
     "date": "2026-12-27",
     "title": "Direkter Geschichten-JSON-Import & KI-Prompt-Import für Zoe & Jil",

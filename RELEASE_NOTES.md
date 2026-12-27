@@ -1,12 +1,10 @@
-# EasyQuill v2.3.0 🪶
+# EasyQuill v2.3.1 🪶
 
-Neues Funktions-Release von **EasyQuill** für den **Geschichten-Workflow mit Zoe & Jil**!
+Kleines Verbesserungs-Release für die **Markdown-Vorschau**!
 
-## ✨ Neuerungen in v2.3.0
+## ✨ Neuerungen in v2.3.1
 
-- 📥 **Direkter Geschichten-JSON-Import:** Direkt im Reiter *Geschichten* neben *Zoe* und *Jil* liegt jetzt der Button **„JSON importieren“**, mit dem du `.json`-Geschichten direkt laden und mit 1 Klick **Zoe** und/oder **Jil** zuweisen kannst.
-- ✨ **KI-Prompt & Import (1-Klick):** Der neue Button **„KI-Prompt & Import“** kopiert einen fertigen Spezial-Prompt für Gemini/ChatGPT (mit 3 Kapiteln, `<!-- pagebreak -->`, Ersteller & Zuweisung) und importiert die fertige KI-Antwort direkt aus der Zwischenablage — inklusive sofortigem Öffnen im Editor.
-- 🧠 **Smarter JSON-Parser:** Erkennt automatisch ```` ```json ... ``` ````-Blöcke aus KI-Antworten, auch wenn noch Begleittext mitkopiert wurde.
+- 📄 **Seitennummer am Seitenumbruch:** Direkt neben jedem *Seitenumbruch* in der Markdown-Vorschau erscheint jetzt eine kompakte Seitennummer-Plakette (z. B. **`Seite 2 / 3`**), sodass du bei mehrseitigen Geschichten sofort siehst, welche Seite beginnt.
 
 ## 📲 Installation (Android)
 
