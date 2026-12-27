@@ -1,5 +1,37 @@
 [
   {
+    "version": "2.4.0",
+    "date": "2026-12-27",
+    "title": "Geschichten-Buchmodus, PDF-Sammelband, Kapitel-Inhaltsverzeichnis & 1-Klick Pi-Sync",
+    "summary": "Großes Komfort-Update für Geschichten, Anleitungen und Heimnetz-Sync: PDF-Fußzeilen mit Seitenzahlen, Sammelband-Export als PDF-Buch, Vollbild-Vorlesemodus, Kapitel-Inhaltsverzeichnis, Umwandlungs-Prompt im KI-Dialog sowie 1-Klick Raspberry-Pi-Sync direkt in der Startleiste.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "PDF-Fußzeile im Buch-Look: Jeder PDF-Ausdruck zeigt unten automatisch Titel, Ersteller und „Seite X / Y“ an"
+      },
+      {
+        "type": "feature",
+        "text": "Geschichten-Sammelband (PDF): Im Reiter „Geschichten“ mehrere Geschichten für Zoe oder Jil auswählen und als ein PDF-Buch mit Deckblatt, Inhaltsverzeichnis und fortlaufenden Seitenzahlen exportieren"
+      },
+      {
+        "type": "feature",
+        "text": "Vollbild Vorlese- & Buchmodus im Markdown-Editor: Sepia-/Nachtlicht-/Hell-Design, Schriftgrößen-Regler, seitenweises Blättern entlang der Seitenumbrüche und 1-Klick-Vorlesen"
+      },
+      {
+        "type": "feature",
+        "text": "Kapitel-Inhaltsverzeichnis (Schnellsprung) im Markdown-Editor listet alle #/##/###-Überschriften mit Zeilennummer für direkten Sprung"
+      },
+      {
+        "type": "improvement",
+        "text": "Zweiter Prompt-Modus „Fertige umwandeln“ direkt im „KI-Prompt & Import“-Dialog zum 1-Klick-Umwandeln bereits ausgearbeiteter Geschichten"
+      },
+      {
+        "type": "feature",
+        "text": "1-Klick Raspberry-Pi-Sync-Icon direkt in der Startleisten-AppBar mit Anzeige des letzten Sync-Zeitpunkts"
+      }
+    ]
+  },
+  {
     "version": "2.3.1",
     "date": "2026-12-27",
     "title": "Seitennummer-Badge neben jedem Seitenumbruch in der Vorschau",

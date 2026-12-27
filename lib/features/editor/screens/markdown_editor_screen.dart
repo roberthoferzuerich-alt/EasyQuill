@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
+import 'story_book_mode_screen.dart';
 import '../services/markdown_lint_engine.dart';
 import '../widgets/find_replace_dialog.dart';
 import '../widgets/floating_image_frame.dart';
@@ -61,6 +62,167 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   int _activeSearchMatchIndex = -1;
   static const String _authorTagPrefix = 'author:';
   static const String _defaultAuthorPrefsKey = 'default_note_author';
+
+  /// Extrahiert alle Markdown-Überschriften (`#`, `##`, `###`) außerhalb von Code-Blöcken
+  /// für das Kapitel-Inhaltsverzeichnis (Schnellsprung).
+  static List<({int level, String title, int offset, int line})>
+      extractMarkdownHeadings(String markdown) {
+    final result = <({int level, String title, int offset, int line})>[];
+    final lines = markdown.split('\n');
+    var offset = 0;
+    var inCodeBlock = false;
+    final headingRegex = RegExp(r'^(#{1,3})\s+(.+?)\s*#*$');
+
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final trimmed = line.trim();
+      if (trimmed.startsWith('```')) {
+        inCodeBlock = !inCodeBlock;
+      } else if (!inCodeBlock) {
+        final match = headingRegex.firstMatch(trimmed);
+        if (match != null) {
+          final level = match.group(1)!.length;
+          final cleanTitle = match
+              .group(2)!
+              .replaceAll(RegExp(r'[*_`]+'), '')
+              .trim();
+          if (cleanTitle.isNotEmpty) {
+            result.add((
+              level: level,
+              title: cleanTitle,
+              offset: offset,
+              line: i + 1,
+            ));
+          }
+        }
+      }
+      offset += line.length + 1;
+    }
+    return result;
+  }
+
+  void _openStoryBookMode() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StoryBookModeScreen(
+          title: _titleController.text.trim(),
+          author: _author,
+          markdownText: _textController.text,
+          imageBuilder: _buildMarkdownImage,
+        ),
+      ),
+    );
+  }
+
+  void _showChapterTocSheet() {
+    final headings = extractMarkdownHeadings(_textController.text);
+    if (headings.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Keine Überschriften (# / ##) im Dokument gefunden.'),
+        ),
+      );
+      return;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          key: const Key('markdown_toc_sheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.toc, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Inhaltsverzeichnis (${headings.length})',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: headings.length,
+                itemBuilder: (context, index) {
+                  final h = headings[index];
+                  final indent = (h.level - 1) * 16.0;
+                  return ListTile(
+                    key: Key('toc_heading_$index'),
+                    dense: true,
+                    contentPadding: EdgeInsets.only(
+                      left: 20 + indent,
+                      right: 16,
+                    ),
+                    leading: Text(
+                      'H${h.level}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    title: Text(
+                      h.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: h.level == 1
+                            ? FontWeight.bold
+                            : FontWeight.w500,
+                        fontSize: h.level == 1 ? 14.5 : 13.5,
+                      ),
+                    ),
+                    trailing: Text(
+                      'Z. ${h.line}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.55),
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      if (_currentMode == ViewMode.preview) {
+                        setState(() => _currentMode = ViewMode.split);
+                      }
+                      final safeOffset = h.offset.clamp(
+                        0,
+                        _textController.text.length,
+                      );
+                      _textController.selection = TextSelection.collapsed(
+                        offset: safeOffset,
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 1),
+                          content: Text('Gesprungen zu: ${h.title}'),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   bool _showTtsBar = false;
   bool _isSpeaking = false;
@@ -922,6 +1084,30 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               ),
               onPressed: _toggleSearchBar,
             ),
+            if (MediaQuery.of(context).size.width >= 520) ...[
+              IconButton(
+                key: const Key('markdown_toc_button'),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(34, 36),
+                ),
+                tooltip: 'Inhaltsverzeichnis (Kapitel)',
+                icon: Icon(Icons.toc, color: textColor),
+                onPressed: _showChapterTocSheet,
+              ),
+              IconButton(
+                key: const Key('markdown_book_mode_button'),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(34, 36),
+                ),
+                tooltip: 'Vorlese- & Buchmodus (Vollbild)',
+                icon: Icon(Icons.auto_stories_outlined, color: textColor),
+                onPressed: _openStoryBookMode,
+              ),
+            ],
             IconButton(
               key: const Key('markdown_tts_button'),
               style: IconButton.styleFrom(
@@ -1066,9 +1252,35 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   case 'share_qr':
                     _openQrDialog();
                     break;
+                  case 'book_mode':
+                    _openStoryBookMode();
+                    break;
+                  case 'show_toc':
+                    _showChapterTocSheet();
+                    break;
                 }
               },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                const PopupMenuItem<String>(
+                  value: 'book_mode',
+                  child: Row(
+                    children: [
+                      Icon(Icons.auto_stories_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Vorlese- & Buchmodus'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'show_toc',
+                  child: Row(
+                    children: [
+                      Icon(Icons.toc, size: 20),
+                      SizedBox(width: 8),
+                      Text('Inhaltsverzeichnis (Kapitel)'),
+                    ],
+                  ),
+                ),
                 const PopupMenuItem<String>(
                   value: 'find_replace',
                   child: Row(
@@ -2410,6 +2622,13 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     pdfDoc.addPage(
       pw.MultiPage(
         pageFormat: format,
+        footer: (pw.Context context) => PdfExportHelper.buildPageFooter(
+          context,
+          title: title,
+          author: _author,
+          hasUnicodeFont: fonts.hasUnicodeFont,
+          hasSymbolsFont: fonts.hasSymbolsFont,
+        ),
         build: (pw.Context context) => widgets,
       ),
     );

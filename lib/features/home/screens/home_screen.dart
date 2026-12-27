@@ -6,8 +6,14 @@ import 'package:flutter/services.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/services/bundled_plans_service.dart';
 import '../../../data/services/database_service.dart';
+import '../../../data/services/markdown_image_store.dart';
+import '../../../data/services/pdf_export_helper.dart';
+import '../../../data/services/pi_sync_service.dart';
 import '../../../data/services/pin_lock_service.dart';
 import '../../../data/services/web_file_download.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import '../../editor/screens/editor_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -614,6 +620,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               elevation: 0,
               actions: [
+                IconButton(
+                  key: const Key('home_quick_pi_sync_button'),
+                  icon: const Icon(Icons.cloud_sync_outlined),
+                  tooltip: 'Raspberry-Pi-Sync',
+                  onPressed: _showQuickPiSyncDialog,
+                ),
                 IconButton(
                   icon: const Icon(Icons.checklist_rtl),
                   tooltip: 'Mehrfachauswahl',
@@ -1453,6 +1465,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),
               onPressed: _showAiStoryImportDialog,
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              key: const Key('stories_book_export_button'),
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(
+                Icons.auto_stories_outlined,
+                size: 16,
+                color: colorScheme.primary,
+              ),
+              label: const Text(
+                'Sammelband (PDF)',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              onPressed: _showStoryBookExportDialog,
             ),
           ],
         ),
@@ -2750,14 +2777,45 @@ Regeln:
 ''';
   }
 
+  String _buildAiConvertStoryPrompt(Set<String> recipients) {
+    final names = recipients.isEmpty ? 'Zoe' : recipients.join(' und ');
+    final tagList = [
+      'Geschichten',
+      if (recipients.isEmpty) 'Zoe' else ...recipients,
+    ].map((t) => '"$t"').join(', ');
+    final now = DateTime.now();
+    final isoDate =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T20:00:00.000';
+
+    return '''
+Wandle unsere fertige Geschichte oben unverändert in einen gültigen EasyQuill-JSON-Block für den direkten Import um (ohne Text davor oder danach):
+
+```json
+{
+  "title": "Titel der Geschichte",
+  "isMarkdown": true,
+  "tags": [$tagList, "author:Robert"],
+  "createdAt": "$isoDate",
+  "markdownText": "# Titel der Geschichte\\n*Eine Gute-Nacht-Geschichte für $names*\\n\\n## Kapitel 1: ...\\n\\nText...\\n\\n<!-- pagebreak -->\\n\\n## Kapitel 2: ...\\n\\nText..."
+}
+```
+
+Regeln:
+- Formatiere den gesamten Text in markdownText als sauberes Markdown (# Titel, ## Kapitel, **fett**, *kursiv*) mit <!-- pagebreak --> zwischen den Kapiteln.
+- Keine ```markdown-Blöcke innerhalb von markdownText.
+- Gültiges JSON: Zeilenumbrüche als \\n, wörtliche Rede mit „…“ statt doppelten geraden Anführungszeichen.
+''';
+  }
+
   /// Öffnet den KI-Geschichten-Dialog:
-  /// 1) Spezial-Prompt für Gemini/ChatGPT/Antigravity kopieren (vorkonfiguriert für Zoe/Jil)
+  /// 1) Spezial-Prompt für Gemini/ChatGPT/Antigravity kopieren (Neu schreiben ODER fertige umwandeln)
   /// 2) Fertige JSON-Antwort direkt aus Zwischenablage einfügen, zuweisen & sofort öffnen.
   Future<void> _showAiStoryImportDialog() async {
     final pasteController = TextEditingController();
     final selectedRecipients = <String>{
       if (_selectedStoryLink != null) _selectedStoryLink! else 'Zoe',
     };
+    var convertExistingMode = false;
     String? errorText;
 
     final importedNote = await showDialog<NoteModel?>(
@@ -2779,8 +2837,31 @@ Regeln:
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    '1. Zuweisung wählen & Spezial-Prompt kopieren:',
+                    '1. Prompt-Art & Zuweisung wählen:',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        key: const Key('ai_prompt_mode_new'),
+                        label: const Text('Neue Geschichte'),
+                        selected: !convertExistingMode,
+                        onSelected: (_) => setDialogState(() {
+                          convertExistingMode = false;
+                        }),
+                      ),
+                      ChoiceChip(
+                        key: const Key('ai_prompt_mode_convert'),
+                        label: const Text('Fertige umwandeln'),
+                        selected: convertExistingMode,
+                        onSelected: (_) => setDialogState(() {
+                          convertExistingMode = true;
+                        }),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -2806,15 +2887,23 @@ Regeln:
                       FilledButton.tonalIcon(
                         key: const Key('ai_copy_prompt_button'),
                         icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: const Text('Import-Prompt kopieren'),
+                        label: Text(
+                          convertExistingMode
+                              ? 'Umwandlungs-Prompt kopieren'
+                              : 'Import-Prompt kopieren',
+                        ),
                         onPressed: () async {
-                          final prompt = _buildAiStoryPrompt(selectedRecipients);
+                          final prompt = convertExistingMode
+                              ? _buildAiConvertStoryPrompt(selectedRecipients)
+                              : _buildAiStoryPrompt(selectedRecipients);
                           await Clipboard.setData(ClipboardData(text: prompt));
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
+                            SnackBar(
                               content: Text(
-                                'Spezial-Prompt kopiert! Jetzt in Gemini/ChatGPT einfügen.',
+                                convertExistingMode
+                                    ? 'Umwandlungs-Prompt kopiert! Jetzt unter deiner fertigen Geschichte einfügen.'
+                                    : 'Spezial-Prompt kopiert! Jetzt in Gemini/ChatGPT einfügen.',
                               ),
                             ),
                           );
@@ -3203,5 +3292,384 @@ Regeln:
         SnackBar(content: Text('Fehler beim Einfügen aus Zwischenablage: $e')),
       );
     }
+  }
+
+  Future<pw.MemoryImage?> _fetchStoryBookPdfImage(String url) async {
+    try {
+      final trimmed = url.trim();
+      final embeddedBytes = MarkdownImageStore.resolveBytesSync(trimmed);
+      if (embeddedBytes != null) {
+        return pw.MemoryImage(embeddedBytes);
+      }
+      if (!kIsWeb && File(trimmed).existsSync()) {
+        return pw.MemoryImage(await File(trimmed).readAsBytes());
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Exportiert mehrere ausgewählte Geschichten als ein PDF-Geschichtenbuch
+  /// mit Deckblatt, Inhaltsverzeichnis und fortlaufenden Seitenzahlen.
+  Future<void> _showStoryBookExportDialog() async {
+    final allNotes = await _databaseService.getAllNotes();
+    final stories = allNotes
+        .where((n) => !n.isDeleted && !n.isArchived && _matchesCategoryFilter(n))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    if (!mounted) return;
+    if (stories.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Keine Geschichten für den Sammelband vorhanden.'),
+        ),
+      );
+      return;
+    }
+
+    final defaultBookTitle = _selectedStoryLink != null
+        ? '${_selectedStoryLink!}s Geschichtenbuch'
+        : 'EasyQuill Geschichtenbuch';
+    var bookTitle = defaultBookTitle;
+    final selectedIds = stories.map((s) => s.id).toSet();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.auto_stories_outlined, size: 20),
+              SizedBox(width: 8),
+              Expanded(child: Text('Geschichten-Sammelband (PDF)')),
+            ],
+          ),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  key: const Key('storybook_title_field'),
+                  initialValue: bookTitle,
+                  decoration: const InputDecoration(
+                    labelText: 'Buchtitel (Deckblatt)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (val) => bookTitle = val,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Geschichten auswählen (${selectedIds.length}/${stories.length}):',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        setDialogState(() {
+                          if (selectedIds.length == stories.length) {
+                            selectedIds.clear();
+                          } else {
+                            selectedIds
+                              ..clear()
+                              ..addAll(stories.map((s) => s.id));
+                          }
+                        });
+                      },
+                      child: Text(
+                        selectedIds.length == stories.length
+                            ? 'Keine'
+                            : 'Alle',
+                      ),
+                    ),
+                  ],
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: stories.length,
+                    itemBuilder: (context, index) {
+                      final story = stories[index];
+                      final checked = selectedIds.contains(story.id);
+                      return CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: checked,
+                        title: Text(
+                          story.title.trim().isEmpty
+                              ? 'Unbenannte Geschichte'
+                              : story.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          _formatCardDate(story.createdAt),
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        onChanged: (val) {
+                          setDialogState(() {
+                            if (val == true) {
+                              selectedIds.add(story.id);
+                            } else {
+                              selectedIds.remove(story.id);
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton.icon(
+              key: const Key('storybook_export_confirm'),
+              icon: const Icon(Icons.print_outlined, size: 18),
+              label: const Text('PDF-Buch erstellen'),
+              onPressed: selectedIds.isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final chosenStories = stories
+        .where((s) => selectedIds.contains(s.id))
+        .map((s) {
+          final text = s.isMarkdown
+              ? s.markdownText
+              : s.toQuillDocument().toPlainText().trim();
+          return (
+            title: s.title.trim().isEmpty ? 'Unbenannte Geschichte' : s.title,
+            markdownText: text,
+            author: _extractCardAuthor(s),
+          );
+        })
+        .toList();
+
+    final finalTitle = bookTitle.trim().isEmpty
+        ? defaultBookTitle
+        : bookTitle.trim();
+    final todayLabel = _formatCardDate(DateTime.now());
+    final firstAuthor = chosenStories
+        .map((s) => s.author)
+        .firstWhere((a) => a.isNotEmpty, orElse: () => '');
+
+    try {
+      await Printing.layoutPdf(
+        name: finalTitle,
+        onLayout: (PdfPageFormat format) => PdfExportHelper.buildStoryBookPdf(
+          bookTitle: finalTitle,
+          subtitle: 'Zusammengestellt am $todayLabel',
+          author: firstAuthor,
+          stories: chosenStories,
+          pageFormat: format,
+          fetchImage: _fetchStoryBookPdfImage,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler beim Sammelband-Export: $e')),
+      );
+    }
+  }
+
+  /// 1-Klick Raspberry-Pi-Sync-Dialog direkt aus der Startleisten-AppBar.
+  Future<void> _showQuickPiSyncDialog() async {
+    final config = await PiSyncService.loadConfig();
+    var lastSync = await PiSyncService.loadLastSyncAt();
+    if (!mounted) return;
+
+    var isBusy = false;
+    String? statusMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final hasUrl = config.url.trim().isNotEmpty;
+          final lastSyncText = lastSync == null
+              ? 'Noch nicht synchronisiert'
+              : 'Zuletzt synchronisiert: ${_formatReminderDate(lastSync!)}';
+
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.cloud_sync_outlined, size: 22),
+                SizedBox(width: 8),
+                Expanded(child: Text('Raspberry-Pi-Sync')),
+              ],
+            ),
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasUrl
+                        ? 'Server: ${config.url}'
+                        : 'Noch kein Raspberry Pi eingerichtet.',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    lastSyncText,
+                    key: const Key('quick_pi_sync_last_time'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.65),
+                    ),
+                  ),
+                  if (statusMsg != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      statusMsg!,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: statusMsg!.startsWith('Fehler')
+                            ? Colors.red
+                            : Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                  if (isBusy) ...[
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(),
+                  ],
+                  const SizedBox(height: 14),
+                  if (hasUrl)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          key: const Key('quick_pi_sync_upload'),
+                          icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                          label: const Text('An Pi senden'),
+                          onPressed: isBusy
+                              ? null
+                              : () async {
+                                  setDialogState(() {
+                                    isBusy = true;
+                                    statusMsg = null;
+                                  });
+                                  try {
+                                    final json =
+                                        await DatabaseService.exportNotesToJson();
+                                    final res = await PiSyncService.uploadJson(
+                                      baseUrl: config.url,
+                                      jsonPayload: json,
+                                      token: config.token,
+                                    );
+                                    lastSync =
+                                        await PiSyncService.loadLastSyncAt();
+                                    setDialogState(() {
+                                      isBusy = false;
+                                      statusMsg =
+                                          '${res.count} Beiträge erfolgreich an den Pi gesendet.';
+                                    });
+                                  } catch (e) {
+                                    setDialogState(() {
+                                      isBusy = false;
+                                      statusMsg = 'Fehler beim Senden: $e';
+                                    });
+                                  }
+                                },
+                        ),
+                        OutlinedButton.icon(
+                          key: const Key('quick_pi_sync_download'),
+                          icon: const Icon(
+                            Icons.cloud_download_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Vom Pi laden'),
+                          onPressed: isBusy
+                              ? null
+                              : () async {
+                                  setDialogState(() {
+                                    isBusy = true;
+                                    statusMsg = null;
+                                  });
+                                  try {
+                                    final raw =
+                                        await PiSyncService.downloadJson(
+                                      baseUrl: config.url,
+                                      token: config.token,
+                                    );
+                                    final parsed =
+                                        DatabaseService.parseNotesFromJson(raw)
+                                            .where((n) => !n.isDeleted)
+                                            .toList();
+                                    final imported =
+                                        await DatabaseService.importSelectedNotes(
+                                      parsed,
+                                    );
+                                    lastSync =
+                                        await PiSyncService.loadLastSyncAt();
+                                    setDialogState(() {
+                                      isBusy = false;
+                                      statusMsg =
+                                          '$imported Beiträge vom Pi übernommen.';
+                                    });
+                                  } catch (e) {
+                                    setDialogState(() {
+                                      isBusy = false;
+                                      statusMsg = 'Fehler beim Laden: $e';
+                                    });
+                                  }
+                                },
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AndroidTransferScreen(),
+                    ),
+                  ).then((_) => _loadCategories());
+                },
+                child: Text(hasUrl ? 'Einstellungen' : 'Einrichten'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Schließen'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -763,5 +764,284 @@ class PdfExportHelper {
     }
 
     return widgets;
+  }
+
+  /// Dezente Buch-Fußzeile für PDF-Druck mit Titel, optionalem Ersteller und
+  /// fortlaufender Seitenzahl (`Seite X / Y`).
+  static pw.Widget buildPageFooter(
+    pw.Context context, {
+    required String title,
+    String? author,
+    required bool hasUnicodeFont,
+    bool hasSymbolsFont = false,
+  }) {
+    final cleanTitle = sanitizeText(
+      title.trim().isEmpty ? 'EasyQuill' : title.trim(),
+      hasUnicodeFont: hasUnicodeFont,
+      hasSymbolsFont: hasSymbolsFont,
+    );
+    final cleanAuthor = (author ?? '').trim().isEmpty
+        ? ''
+        : sanitizeText(
+            author!.trim(),
+            hasUnicodeFont: hasUnicodeFont,
+            hasSymbolsFont: hasSymbolsFont,
+          );
+    final leftLabel = cleanAuthor.isEmpty
+        ? cleanTitle
+        : '$cleanTitle  |  $cleanAuthor';
+
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(top: 10),
+      padding: const pw.EdgeInsets.only(top: 6),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(
+          top: pw.BorderSide(color: PdfColors.grey300, width: 0.6),
+        ),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Expanded(
+            child: pw.Text(
+              leftLabel,
+              maxLines: 1,
+              overflow: pw.TextOverflow.clip,
+              style: const pw.TextStyle(
+                fontSize: 8.5,
+                color: PdfColors.grey600,
+              ),
+            ),
+          ),
+          pw.SizedBox(width: 12),
+          pw.Text(
+            'Seite ${context.pageNumber} / ${context.pagesCount}',
+            style: pw.TextStyle(
+              fontSize: 8.5,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.grey700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Erstellt ein komplettes PDF-Geschichtenbuch (Sammelband) mit Deckblatt,
+  /// Inhaltsverzeichnis und fortlaufend nummerierten Seiten.
+  static Future<Uint8List> buildStoryBookPdf({
+    required String bookTitle,
+    String? subtitle,
+    String? author,
+    required List<({String title, String markdownText, String author})> stories,
+    PdfPageFormat pageFormat = PdfPageFormat.a4,
+    Future<pw.MemoryImage?> Function(String url)? fetchImage,
+    PdfFontBundle? fontBundle,
+  }) async {
+    final fonts = fontBundle ?? await loadFonts();
+    final pdfDoc = pw.Document(theme: fonts.theme);
+
+    String clean(String value) => sanitizeText(
+          value,
+          hasUnicodeFont: fonts.hasUnicodeFont,
+          hasSymbolsFont: fonts.hasSymbolsFont,
+        );
+
+    final safeBookTitle = clean(
+      bookTitle.trim().isEmpty ? 'Geschichtenbuch' : bookTitle.trim(),
+    );
+    final safeSubtitle = clean((subtitle ?? '').trim());
+    final safeAuthor = clean((author ?? '').trim());
+
+    // Seite 1: Deckblatt
+    pdfDoc.addPage(
+      pw.Page(
+        pageFormat: pageFormat,
+        build: (pw.Context context) => pw.Container(
+          width: double.infinity,
+          height: double.infinity,
+          padding: const pw.EdgeInsets.all(36),
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: PdfColors.amber800, width: 2),
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(12)),
+          ),
+          child: pw.Column(
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              pw.Text(
+                'EASYQUILL SAMMELBAND',
+                style: pw.TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 2.5,
+                  color: PdfColors.amber900,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 22),
+              pw.Container(width: 90, height: 2, color: PdfColors.amber700),
+              pw.SizedBox(height: 28),
+              pw.Text(
+                safeBookTitle,
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                  fontSize: 30,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.grey900,
+                ),
+              ),
+              if (safeSubtitle.isNotEmpty) ...[
+                pw.SizedBox(height: 16),
+                pw.Text(
+                  safeSubtitle,
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                    fontSize: 14,
+                    fontStyle: pw.FontStyle.italic,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ],
+              pw.SizedBox(height: 36),
+              pw.Container(width: 90, height: 2, color: PdfColors.amber700),
+              if (safeAuthor.isNotEmpty) ...[
+                pw.SizedBox(height: 24),
+                pw.Text(
+                  'Von $safeAuthor',
+                  style: const pw.TextStyle(
+                    fontSize: 13,
+                    color: PdfColors.grey800,
+                  ),
+                ),
+              ],
+              pw.SizedBox(height: 14),
+              pw.Text(
+                '${stories.length} ${stories.length == 1 ? 'Geschichte' : 'Geschichten'}',
+                style: const pw.TextStyle(
+                  fontSize: 11,
+                  color: PdfColors.grey600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // Seite 2: Inhaltsverzeichnis
+    if (stories.isNotEmpty) {
+      pdfDoc.addPage(
+        pw.MultiPage(
+          pageFormat: pageFormat,
+          footer: (ctx) => buildPageFooter(
+            ctx,
+            title: safeBookTitle,
+            author: safeAuthor,
+            hasUnicodeFont: fonts.hasUnicodeFont,
+            hasSymbolsFont: fonts.hasSymbolsFont,
+          ),
+          build: (pw.Context context) => [
+            pw.Text(
+              'Inhaltsverzeichnis',
+              style: pw.TextStyle(
+                fontSize: 22,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.grey900,
+              ),
+            ),
+            pw.SizedBox(height: 6),
+            pw.Divider(color: PdfColors.amber700, thickness: 1.2),
+            pw.SizedBox(height: 14),
+            for (var idx = 0; idx < stories.length; idx++)
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(vertical: 7),
+                decoration: const pw.BoxDecoration(
+                  border: pw.Border(
+                    bottom: pw.BorderSide(
+                      color: PdfColors.grey200,
+                      width: 0.6,
+                    ),
+                  ),
+                ),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.SizedBox(
+                      width: 28,
+                      child: pw.Text(
+                        '${idx + 1}.',
+                        style: pw.TextStyle(
+                          fontSize: 12,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.amber900,
+                        ),
+                      ),
+                    ),
+                    pw.Expanded(
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text(
+                            clean(stories[idx].title),
+                            style: pw.TextStyle(
+                              fontSize: 12,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
+                          ),
+                          if (stories[idx].author.trim().isNotEmpty)
+                            pw.Text(
+                              clean(stories[idx].author),
+                              style: pw.TextStyle(
+                                fontSize: 9.5,
+                                fontStyle: pw.FontStyle.italic,
+                                color: PdfColors.grey600,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    // Seiten 3+: Alle Geschichten hintereinander, jede auf einer neuen Seite
+    final allStoryWidgets = <pw.Widget>[];
+    for (var i = 0; i < stories.length; i++) {
+      if (i > 0) {
+        allStoryWidgets.add(pw.NewPage());
+      }
+      final story = stories[i];
+      final storyWidgets = await buildMarkdownWidgets(
+        title: story.title,
+        markdownText: story.markdownText,
+        hasUnicodeFont: fonts.hasUnicodeFont,
+        hasSymbolsFont: fonts.hasSymbolsFont,
+        monoFont: fonts.monoFont,
+        fetchImage: fetchImage,
+      );
+      allStoryWidgets.addAll(storyWidgets);
+    }
+
+    if (allStoryWidgets.isNotEmpty) {
+      pdfDoc.addPage(
+        pw.MultiPage(
+          pageFormat: pageFormat,
+          footer: (ctx) => buildPageFooter(
+            ctx,
+            title: safeBookTitle,
+            author: safeAuthor,
+            hasUnicodeFont: fonts.hasUnicodeFont,
+            hasSymbolsFont: fonts.hasSymbolsFont,
+          ),
+          build: (pw.Context context) => allStoryWidgets,
+        ),
+      );
+    }
+
+    return pdfDoc.save();
   }
 }
