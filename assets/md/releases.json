@@ -1,5 +1,25 @@
 [
   {
+    "version": "2.5.0",
+    "date": "2026-12-27",
+    "title": "Vorlese-Assistent im Schweizer Erzähl-Stil (Märlitante, Chasperli & de-CH Stimmen)",
+    "summary": "Der Vorlese-Assistent und der Vollbild-Buchmodus bieten jetzt wählbare Schweizer Erzähl-Stile (Märlitante, Chasperli, Gute Nacht, Standard), bevorzugen automatisch natürliche Schweizer Stimmen (de-CH) und setzen sanfte Märchen-Pausen nach Kapiteln.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neue Erzähl-Stile im Vorlese-Assistenten & Buchmodus: „Märlitante“ (warm & ruhig), „Chasperli“ (lebhaft & gemütlich), „Gute Nacht“ (extra sanft) und „Standard“"
+      },
+      {
+        "type": "feature",
+        "text": "Automatische Bevorzugung natürlicher Schweizer Stimmen (de-CH, z. B. Leni & Jan in Microsoft Edge) sowie freie Stimmen-Auswahl per Dropdown"
+      },
+      {
+        "type": "improvement",
+        "text": "Natürliche Erzähl-Pausen nach Kapitelüberschriften und Absätzen beim Vorlesen von Geschichten"
+      }
+    ]
+  },
+  {
     "version": "2.4.1",
     "date": "2026-12-27",
     "title": "Benutzerhandbuch erweitert (inkl. Schritt-für-Schritt-Beispiel für KI-Geschichten-Import)",

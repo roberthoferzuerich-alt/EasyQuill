@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:easy_quill/data/models/note_model.dart';
 import 'package:easy_quill/data/services/pdf_export_helper.dart';
 import 'package:easy_quill/data/services/pi_sync_service.dart';
+import 'package:easy_quill/data/services/tts_service.dart';
 import 'package:easy_quill/features/editor/screens/markdown_editor_screen.dart';
 import 'package:easy_quill/features/editor/screens/story_book_mode_screen.dart';
 import 'package:easy_quill/features/home/screens/home_screen.dart';
@@ -198,6 +199,78 @@ void main() {
       await tester.tap(find.byKey(const Key('ai_prompt_mode_convert')));
       await tester.pumpAndSettle();
       expect(find.text('Umwandlungs-Prompt kopieren'), findsOneWidget);
+    });
+  });
+
+  group('v2.5.0 Schweizer Erzähl-Stile & Stimmenauswahl (TTS)', () {
+    test('pickBestVoiceName prefers de-CH female for Maerlitante and de-CH male for Chasperli', () {
+      const voices = [
+        TtsVoiceInfo(name: 'Microsoft Hedda - German (Germany)', lang: 'de-DE'),
+        TtsVoiceInfo(name: 'Microsoft Stefan - German (Germany)', lang: 'de-DE'),
+        TtsVoiceInfo(
+          name: 'Microsoft Leni Online (Natural) - German (Switzerland)',
+          lang: 'de-CH',
+        ),
+        TtsVoiceInfo(
+          name: 'Microsoft Jan Online (Natural) - German (Switzerland)',
+          lang: 'de-CH',
+        ),
+      ];
+
+      expect(
+        TtsService.pickBestVoiceName(
+          voices,
+          preferFemale: TtsStoryPreset.maerlitante.preferFemale,
+        ),
+        contains('Leni'),
+      );
+      expect(
+        TtsService.pickBestVoiceName(
+          voices,
+          preferFemale: TtsStoryPreset.chasperli.preferFemale,
+        ),
+        contains('Jan'),
+      );
+    });
+
+    test('prepareStorySpeechText adds storytelling pauses after headings', () {
+      final speech = TtsService.prepareStorySpeechText(
+        '# Kapitel 1: Der Wald\n\nEs war einmal.',
+        preset: TtsStoryPreset.maerlitante,
+      );
+      expect(speech, contains('Kapitel 1: Der Wald. ...'));
+      expect(speech, contains('Es war einmal.'));
+    });
+
+    testWidgets('MarkdownEditorScreen TTS bar shows storyteller preset chips', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final note = NoteModel(
+        title: 'Märli-Test',
+        contentJson: '',
+        createdAt: DateTime(2026, 12, 27),
+        updatedAt: DateTime(2026, 12, 27),
+        isMarkdown: true,
+        markdownText: '# Kapitel 1\n\nHallo Zoe!',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: MarkdownEditorScreen(note: note)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('markdown_tts_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tts_preset_maerlitante')), findsOneWidget);
+      expect(find.byKey(const Key('tts_preset_chasperli')), findsOneWidget);
+      expect(find.byKey(const Key('tts_preset_guteNacht')), findsOneWidget);
+      expect(find.byKey(const Key('tts_preset_standard')), findsOneWidget);
     });
   });
 }

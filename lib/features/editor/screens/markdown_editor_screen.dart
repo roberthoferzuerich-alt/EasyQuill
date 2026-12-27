@@ -226,7 +226,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
   bool _showTtsBar = false;
   bool _isSpeaking = false;
-  double _ttsRate = 1.0;
+  double _ttsRate = 0.88;
+  TtsStoryPreset _ttsPreset = TtsStoryPreset.maerlitante;
+  String? _ttsVoiceName;
+  List<TtsVoiceInfo> _availableTtsVoices = const [];
   late List<String> _tags;
   late DateTime _noteDate;
   String _author = '';
@@ -241,9 +244,32 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _noteDate = widget.note.createdAt;
     _author = _extractAuthorFromTags(_tags);
     _loadDefaultAuthorIfEmpty();
+    _loadTtsPreferences();
     _runMarkdownLint();
     _textController.addListener(_onBodyChanged);
     _initImagesAndCompact();
+  }
+
+  Future<void> _loadTtsPreferences() async {
+    final prefs = await TtsService.loadPreferences();
+    if (!mounted) return;
+    setState(() {
+      _ttsPreset = prefs.preset;
+      _ttsRate = prefs.preset.defaultRate;
+      _ttsVoiceName = prefs.voiceName;
+    });
+  }
+
+  Future<void> _loadAvailableTtsVoices() async {
+    final voices = await TtsService.getAvailableVoices();
+    if (!mounted) return;
+    setState(() {
+      _availableTtsVoices = voices;
+      if (_ttsVoiceName != null &&
+          !voices.any((v) => v.name == _ttsVoiceName)) {
+        _ttsVoiceName = null;
+      }
+    });
   }
 
   Future<void> _initImagesAndCompact() async {
@@ -659,11 +685,14 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
 
     final titlePart = _titleController.text.trim();
-    final bodyPart = TtsService.stripMarkdownForSpeech(_textController.text);
+    final bodyPart = TtsService.prepareStorySpeechText(
+      _textController.text,
+      preset: _ttsPreset,
+    );
     final combined = [
-      if (titlePart.isNotEmpty) titlePart,
+      if (titlePart.isNotEmpty) '$titlePart.',
       if (bodyPart.isNotEmpty) bodyPart,
-    ].join('. ');
+    ].join(' ... ');
 
     if (combined.isEmpty) {
       if (mounted) {
@@ -678,6 +707,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     final started = await TtsService.speak(
       combined,
       rate: _ttsRate,
+      pitch: _ttsPreset.pitch,
+      lang: _ttsPreset.preferredLang,
+      voiceName: _ttsVoiceName,
+      preferFemale: _ttsPreset.preferFemale,
       onComplete: () {
         if (mounted) setState(() => _isSpeaking = false);
       },
@@ -1124,7 +1157,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
               ),
               onPressed: () {
                 setState(() => _showTtsBar = !_showTtsBar);
-                if (!_showTtsBar && _isSpeaking) {
+                if (_showTtsBar) {
+                  _loadAvailableTtsVoices();
+                } else if (_isSpeaking) {
                   TtsService.stop();
                   setState(() => _isSpeaking = false);
                 }
@@ -1499,6 +1534,34 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                       ),
                       label: Text(_isSpeaking ? 'Stopp' : 'Vorlesen'),
                     ),
+                    for (final preset in TtsStoryPreset.values)
+                      Tooltip(
+                        message: preset.subtitle,
+                        child: ChoiceChip(
+                          key: Key('tts_preset_${preset.name}'),
+                          label: Text(
+                            preset.label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          selected: _ttsPreset == preset,
+                          onSelected: (_) {
+                            setState(() {
+                              _ttsPreset = preset;
+                              _ttsRate = preset.defaultRate;
+                            });
+                            TtsService.savePreferences(
+                              preset: preset,
+                              voiceName: _ttsVoiceName,
+                            );
+                            if (_isSpeaking) {
+                              _toggleTtsSpeaking().then((_) {
+                                if (mounted) _toggleTtsSpeaking();
+                              });
+                            }
+                          },
+                        ),
+                      ),
                     for (final speed in const [0.8, 1.0, 1.25])
                       ChoiceChip(
                         key: Key('tts_speed_$speed'),
@@ -1516,6 +1579,44 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                             });
                           }
                         },
+                      ),
+                    if (_availableTtsVoices.isNotEmpty)
+                      DropdownButtonHideUnderline(
+                        child: DropdownButton<String?>(
+                          key: const Key('tts_voice_dropdown'),
+                          isDense: true,
+                          value: _ttsVoiceName,
+                          style: TextStyle(fontSize: 12, color: textColor),
+                          dropdownColor: isDark
+                              ? const Color(0xFF2B2B2B)
+                              : Colors.white,
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Stimme: Automatisch (de-CH)'),
+                            ),
+                            for (final v in _availableTtsVoices)
+                              DropdownMenuItem<String?>(
+                                value: v.name,
+                                child: Text(
+                                  '${v.name} (${v.lang})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (val) {
+                            setState(() => _ttsVoiceName = val);
+                            TtsService.savePreferences(
+                              preset: _ttsPreset,
+                              voiceName: val,
+                            );
+                            if (_isSpeaking) {
+                              _toggleTtsSpeaking().then((_) {
+                                if (mounted) _toggleTtsSpeaking();
+                              });
+                            }
+                          },
+                        ),
                       ),
                     IconButton(
                       visualDensity: VisualDensity.compact,

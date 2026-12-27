@@ -1,11 +1,12 @@
-# EasyQuill v2.4.1 🪶
+# EasyQuill v2.5.0 🪶
 
-Dokumentations-Update für das integrierte **Benutzerhandbuch**!
+Neues Funktions-Release für den **Vorlese-Assistenten** & **Buchmodus** mit **Schweizer Erzähl-Stilen**! 🇨🇭🎙️
 
-## ✨ Neuerungen in v2.4.1
+## ✨ Neuerungen in v2.5.0
 
-- 📖 **Neues Kapitel 9 im Benutzerhandbuch:** Vollständige Anleitung für **Geschichten (Zoe & Jil)** inkl. **Schritt-für-Schritt-Beispiel des KI-Geschichten-Imports** (mit kopierbarem JSON-Beispiel für *„Der kleine Wolken-Wal und das Mondlied“*), direktem JSON-Datei-Import und **Sammelband (PDF)**.
-- 📝 **Aktualisierte Kapitel 3, 6 & 7:** Dokumentiert jetzt auch Seitenumbrüche mit Seitennummer, Kapitel-Inhaltsverzeichnis, Vorlese- & Buchmodus, PDF-Fußzeile und den 1-Klick Raspberry-Pi-Sync.
+- ✨ **Erzähl-Stile per 1 Klick:** Im Vorlese-Assistenten und im Vollbild-Buchmodus stehen jetzt **Märlitante** *(warm & ruhig)*, **Chasperli** *(lebhaft & gemütlich)*, **Gute Nacht** *(extra sanft)* und **Standard** bereit.
+- 🇨🇭 **Schweizer Stimmen (`de-CH`) bevorzugt:** Wählt automatisch natürliche Schweizer Stimmen im Browser/System (z. B. *Leni* und *Jan* in Microsoft Edge) und bietet zusätzlich ein **Stimmen-Dropdown** zum freien Ausprobieren.
+- 📖 **Natürliche Märchen-Pausen:** Fügt beim Vorlesen automatisch sanfte Pausen nach Kapitelüberschriften und Absätzen ein.
 
 ## 📲 Installation (Android)
 

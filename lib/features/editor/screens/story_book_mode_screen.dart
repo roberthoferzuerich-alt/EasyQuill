@@ -44,12 +44,36 @@ class _StoryBookModeScreenState extends State<StoryBookModeScreen> {
   double _fontSize = 20.0;
   BookReadingTheme _theme = BookReadingTheme.sepia;
   bool _isSpeaking = false;
+  TtsStoryPreset _ttsPreset = TtsStoryPreset.maerlitante;
+  String? _ttsVoiceName;
 
   @override
   void initState() {
     super.initState();
     _pages = StoryBookModeScreen.splitIntoPages(widget.markdownText);
     _pageController = PageController();
+    _loadTtsPrefs();
+  }
+
+  Future<void> _loadTtsPrefs() async {
+    final prefs = await TtsService.loadPreferences();
+    if (!mounted) return;
+    setState(() {
+      _ttsPreset = prefs.preset;
+      _ttsVoiceName = prefs.voiceName;
+    });
+  }
+
+  void _cycleTtsPreset() {
+    final values = TtsStoryPreset.values;
+    final next = values[(values.indexOf(_ttsPreset) + 1) % values.length];
+    setState(() => _ttsPreset = next);
+    TtsService.savePreferences(preset: next, voiceName: _ttsVoiceName);
+    if (_isSpeaking) {
+      _toggleSpeakCurrentPage().then((_) {
+        if (mounted) _toggleSpeakCurrentPage();
+      });
+    }
   }
 
   @override
@@ -100,12 +124,19 @@ class _StoryBookModeScreenState extends State<StoryBookModeScreen> {
       if (mounted) setState(() => _isSpeaking = false);
       return;
     }
-    final clean = TtsService.stripMarkdownForSpeech(_pages[_currentPage]);
+    final clean = TtsService.prepareStorySpeechText(
+      _pages[_currentPage],
+      preset: _ttsPreset,
+    );
     if (clean.isEmpty) return;
     setState(() => _isSpeaking = true);
     final ok = await TtsService.speak(
       clean,
-      rate: 0.95,
+      rate: _ttsPreset.defaultRate,
+      pitch: _ttsPreset.pitch,
+      lang: _ttsPreset.preferredLang,
+      voiceName: _ttsVoiceName,
+      preferFemale: _ttsPreset.preferFemale,
       onComplete: () {
         if (mounted) setState(() => _isSpeaking = false);
       },
@@ -379,7 +410,28 @@ class _StoryBookModeScreenState extends State<StoryBookModeScreen> {
                     ],
                   ),
                   if (TtsService.isSupported) ...[
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
+                    Tooltip(
+                      message: _ttsPreset.subtitle,
+                      child: ActionChip(
+                        key: const Key('book_mode_tts_preset_toggle'),
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: _accentColor.withValues(alpha: 0.12),
+                        side: BorderSide(
+                          color: _accentColor.withValues(alpha: 0.3),
+                        ),
+                        label: Text(
+                          _ttsPreset.label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: _textColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: _cycleTtsPreset,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     FilledButton.tonalIcon(
                       key: const Key('book_mode_tts_button'),
                       style: FilledButton.styleFrom(
@@ -387,7 +439,9 @@ class _StoryBookModeScreenState extends State<StoryBookModeScreen> {
                         foregroundColor: _textColor,
                       ),
                       icon: Icon(
-                        _isSpeaking ? Icons.stop_rounded : Icons.record_voice_over,
+                        _isSpeaking
+                            ? Icons.stop_rounded
+                            : Icons.record_voice_over,
                         size: 18,
                       ),
                       label: Text(_isSpeaking ? 'Stopp' : 'Vorlesen'),
