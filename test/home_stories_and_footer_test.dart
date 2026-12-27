@@ -320,6 +320,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('fs_release_1.9.1')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('fs_release_1.9.1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('fs_release_1.9.1')));
       await tester.pumpAndSettle();
 

@@ -301,6 +301,30 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  String _formatCardDate(DateTime dt) {
+    final day = dt.day.toString().padLeft(2, '0');
+    final month = dt.month.toString().padLeft(2, '0');
+    final year = dt.year.toString();
+    switch (_dateFormat) {
+      case 'YYYY-MM-DD':
+        return '$year-$month-$day';
+      case 'MM/DD/YYYY':
+        return '$month/$day/$year';
+      case 'DD.MM.YYYY':
+      default:
+        return '$day.$month.$year';
+    }
+  }
+
+  String _extractCardAuthor(NoteModel note) {
+    for (final tag in note.tags) {
+      if (tag.startsWith('author:')) {
+        return tag.substring('author:'.length).trim();
+      }
+    }
+    return '';
+  }
+
   String _formatReminderDate(DateTime dt) {
     final day = dt.day.toString().padLeft(2, '0');
     final month = dt.month.toString().padLeft(2, '0');
@@ -1617,6 +1641,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6, right: 4),
+                      child: Text(
+                        _extractCardAuthor(note).isNotEmpty
+                            ? '${_extractCardAuthor(note)} · ${_formatCardDate(note.createdAt)}'
+                            : _formatCardDate(note.createdAt),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: subtitleColor,
+                        ),
                       ),
                     ),
                     if (note.reminderAt != null)

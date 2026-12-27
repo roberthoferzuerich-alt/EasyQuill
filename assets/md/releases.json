@@ -1,5 +1,25 @@
 [
   {
+    "version": "2.2.2",
+    "date": "2026-12-27",
+    "title": "Ersteller & Datum jetzt überall sichtbar (Kacheln, Text- & Markdown-Editor)",
+    "summary": "Ersteller und Datum erscheinen jetzt nicht nur im Markdown-Editor, sondern auch direkt rechts neben dem Titel im Standard-Text-Editor sowie auf allen Notiz-Kacheln der Startseite.",
+    "changes": [
+      {
+        "type": "improvement",
+        "text": "Ersteller & Datum direkt rechts neben dem Titel auf allen Notiz-Kacheln auf dem Startbildschirm sichtbar"
+      },
+      {
+        "type": "feature",
+        "text": "Ersteller- & Datums-Chips mit Dialog und Datums-Picker jetzt auch im Standard-Text-Editor (Rich-Text) direkt rechts vom Titel"
+      },
+      {
+        "type": "improvement",
+        "text": "Ersteller & Datum im Markdown-Editor bereits ab 420 px Breite direkt rechts vom Titel sichtbar"
+      }
+    ]
+  },
+  {
     "version": "2.2.1",
     "date": "2026-12-27",
     "title": "Ersteller- & Datums-Zuweisung rechts neben dem Titel",

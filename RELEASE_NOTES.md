@@ -1,11 +1,12 @@
-# EasyQuill v2.2.1 🪶
+# EasyQuill v2.2.2 🪶
 
-Kleines Komfort-Update von **EasyQuill** für den Markdown-Editor.
+Komfort-Update für **Ersteller & Datum** auf dem Startbildschirm und in beiden Editoren.
 
-## ✨ Neuerungen in v2.2.1
+## ✨ Verbesserungen in v2.2.2
 
-- 👤 **Ersteller rechts vom Titel:** Direkt neben dem Titel lässt sich jetzt der Ersteller (z. B. *Robert*, *Opa*, *Mama*, *Zoe*, *Jil* oder beliebiger Name) zuweisen – wird als Standard für neue Dokumente gemerkt und beim JSON-/Pi-Sync mitgespeichert.
-- 📅 **Datum rechts vom Titel (`TT.MM.JJJJ`):** Zeigt das Dokumentdatum direkt neben dem Titel an und öffnet per Klick den Datums-Picker zur Anpassung.
+- 🗂️ **Startbildschirm-Kacheln:** Jede Notiz-Kachel zeigt jetzt rechts neben dem Titel direkt das **Datum** (und falls gesetzt den **Ersteller**).
+- 📝 **Standard-Text-Editor (Rich-Text):** Auch im normalen Text-Editor sind jetzt **Ersteller** und **Datum** direkt rechts vom Titel wählbar.
+- 📱 **Markdown-Editor:** Zeigt Ersteller & Datum jetzt schon ab `420 px` Breite direkt rechts neben dem Titel.
 
 ## 📲 Installation (Android)
 

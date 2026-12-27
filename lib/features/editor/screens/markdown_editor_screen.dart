@@ -1323,7 +1323,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
             // Titel-Eingabefeld + rechts daneben (auf breiten Bildschirmen) Ersteller & Datum
             LayoutBuilder(
               builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 520;
+                final isWide = constraints.maxWidth >= 420;
                 final titleInput = TextField(
                   key: const Key('markdown_title_field'),
                   controller: _titleController,

@@ -54,9 +54,14 @@ class _EditorScreenState extends State<EditorScreen> {
   StreamSubscription<quill.DocChange>? _docChangeSubscription;
   final ValueNotifier<String> _saveStatusNotifier = ValueNotifier<String>('');
   final ValueNotifier<int> _statsRevisionNotifier = ValueNotifier<int>(0);
+  static const String _authorTagPrefix = 'author:';
+  static const String _defaultAuthorPrefsKey = 'default_note_author';
+
   late int _backgroundColor;
   late bool _isPinned;
   late List<String> _tags;
+  late DateTime _noteDate;
+  String _author = '';
   late String _fontFamily;
   late double _fontSizeMultiplier;
   DateTime? _reminderAt;
@@ -99,6 +104,7 @@ class _EditorScreenState extends State<EditorScreen> {
       _reminderAt = widget.note!.reminderAt;
       _backgroundPattern = widget.note!.backgroundPattern;
       _backgroundOpacity = widget.note!.backgroundOpacity;
+      _noteDate = widget.note!.createdAt;
     } else {
       _quillController = quill.QuillController.basic();
       _backgroundColor = 0xFFFFFFFF; // Standard: Weiß
@@ -111,7 +117,10 @@ class _EditorScreenState extends State<EditorScreen> {
       _reminderAt = null;
       _backgroundPattern = null;
       _backgroundOpacity = null;
+      _noteDate = DateTime.now();
     }
+    _author = _extractAuthorFromTags(_tags);
+    _loadDefaultAuthorIfEmpty();
 
     _docChangeSubscription = _quillController.document.changes.listen((_) {
       _onContentChanged();
@@ -245,6 +254,170 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
+  String _extractAuthorFromTags(List<String> tags) {
+    for (final t in tags) {
+      if (t.startsWith(_authorTagPrefix)) {
+        return t.substring(_authorTagPrefix.length).trim();
+      }
+    }
+    return '';
+  }
+
+  Future<void> _loadDefaultAuthorIfEmpty() async {
+    if (_author.isNotEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_defaultAuthorPrefsKey)?.trim() ?? '';
+    if (!mounted || saved.isEmpty || _author.isNotEmpty) return;
+    setState(() {
+      _author = saved;
+      _syncAuthorTag();
+    });
+  }
+
+  void _syncAuthorTag() {
+    _tags.removeWhere((t) => t.startsWith(_authorTagPrefix));
+    final clean = _author.trim();
+    if (clean.isNotEmpty) {
+      _tags.add('$_authorTagPrefix$clean');
+    }
+  }
+
+  String _formatShortDate(DateTime dt) {
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    return '$d.$m.${dt.year}';
+  }
+
+  Future<void> _editAuthorDialog() async {
+    var draft = _author;
+    const suggestions = ['Robert', 'Opa', 'Mama', 'Zoe', 'Jil'];
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ersteller zuweisen'),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                initialValue: _author,
+                autofocus: true,
+                onChanged: (val) => draft = val,
+                decoration: const InputDecoration(
+                  labelText: 'Name des Erstellers',
+                  hintText: 'z. B. Robert',
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onFieldSubmitted: (val) =>
+                    Navigator.pop(dialogContext, val.trim()),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final name in suggestions)
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(name, style: const TextStyle(fontSize: 12)),
+                      onPressed: () => Navigator.pop(dialogContext, name),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, draft.trim()),
+            child: const Text('Übernehmen'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _author = result;
+      _syncAuthorTag();
+    });
+    if (result.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_defaultAuthorPrefsKey, result);
+    }
+    _onContentChanged();
+  }
+
+  Future<void> _pickNoteDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _noteDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _noteDate = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        _noteDate.hour,
+        _noteDate.minute,
+      );
+    });
+    _onContentChanged();
+  }
+
+  Widget _buildTitleMetaChips(Color textColor) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ActionChip(
+          key: const Key('editor_author_chip'),
+          visualDensity: VisualDensity.compact,
+          avatar: Icon(
+            Icons.person_outline,
+            size: 15,
+            color: textColor.withValues(alpha: 0.75),
+          ),
+          label: Text(
+            _author.isEmpty ? 'Ersteller' : _author,
+            style: TextStyle(
+              fontSize: 12,
+              color: _author.isEmpty
+                  ? textColor.withValues(alpha: 0.6)
+                  : textColor,
+            ),
+          ),
+          onPressed: _editAuthorDialog,
+        ),
+        ActionChip(
+          key: const Key('editor_date_chip'),
+          visualDensity: VisualDensity.compact,
+          avatar: Icon(
+            Icons.calendar_today_outlined,
+            size: 14,
+            color: textColor.withValues(alpha: 0.75),
+          ),
+          label: Text(
+            _formatShortDate(_noteDate),
+            style: TextStyle(fontSize: 12, color: textColor),
+          ),
+          onPressed: _pickNoteDate,
+        ),
+      ],
+    );
+  }
+
   Future<void> _openQrDialog() async {
     await showDialog<void>(
       context: context,
@@ -328,12 +501,13 @@ class _EditorScreenState extends State<EditorScreen> {
       _saveStatusNotifier.value = 'Speichert…';
     }
 
+    _syncAuthorTag();
     final noteToSave =
         _currentNote ??
         NoteModel(
           title: title.isEmpty ? 'Unbenannte Notiz' : title,
           contentJson: '',
-          createdAt: DateTime.now(),
+          createdAt: _noteDate,
           updatedAt: DateTime.now(),
           backgroundColor: _backgroundColor,
           isPinned: _isPinned,
@@ -346,6 +520,7 @@ class _EditorScreenState extends State<EditorScreen> {
         );
 
     noteToSave.title = title.isEmpty ? 'Unbenannte Notiz' : title;
+    noteToSave.createdAt = _noteDate;
     noteToSave.backgroundColor = _backgroundColor;
     noteToSave.isPinned = _isPinned;
     noteToSave.tags = _tags;
@@ -738,35 +913,57 @@ class _EditorScreenState extends State<EditorScreen> {
                     ],
                   ),
                 ),
-              // Titel-Eingabefeld
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 6.0,
-                ),
-                child: TextField(
-                  key: const Key('editor_title_field'),
-                  controller: _titleController,
-                  focusNode: _titleFocusNode,
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) => _editorFocusNode.requestFocus(),
-                  onChanged: (_) => _onContentChanged(),
-                  style: baseStyle.copyWith(
-                    // Die Schriftgröße des Titels bleibt fix
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: textColor, // Titel-Farbe anpassen
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Titel eingeben...',
-                    hintStyle: baseStyle.copyWith(
-                      color: textColor.withValues(alpha: 0.55),
-                    ), // Placeholder anpassen
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                  ),
-                ),
+              // Titel-Eingabefeld + rechts daneben Ersteller & Datum
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth >= 420;
+                  final titleField = TextField(
+                    key: const Key('editor_title_field'),
+                    controller: _titleController,
+                    focusNode: _titleFocusNode,
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => _editorFocusNode.requestFocus(),
+                    onChanged: (_) => _onContentChanged(),
+                    style: baseStyle.copyWith(
+                      // Die Schriftgröße des Titels bleibt fix
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: textColor, // Titel-Farbe anpassen
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Titel eingeben...',
+                      hintStyle: baseStyle.copyWith(
+                        color: textColor.withValues(alpha: 0.55),
+                      ), // Placeholder anpassen
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                    ),
+                  );
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 6.0,
+                    ),
+                    child: isWide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: titleField),
+                              const SizedBox(width: 12),
+                              _buildTitleMetaChips(textColor),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              titleField,
+                              const SizedBox(height: 4),
+                              _buildTitleMetaChips(textColor),
+                            ],
+                          ),
+                  );
+                },
               ),
               Divider(
                 height: 1,
