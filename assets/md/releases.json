@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.4.1",
+    "date": "2026-12-27",
+    "title": "Benutzerhandbuch erweitert (inkl. Schritt-für-Schritt-Beispiel für KI-Geschichten-Import)",
+    "summary": "Das integrierte Benutzerhandbuch wurde um alle neuen Funktionen (Seitenumbrüche mit Seitennummer, Buchmodus, Kapitel-Inhaltsverzeichnis, PDF-Fußzeile, 1-Klick Pi-Sync, Sammelband) sowie ein komplettes Schritt-für-Schritt-Beispiel für den KI-Geschichten-Import erweitert.",
+    "changes": [
+      {
+        "type": "improvement",
+        "text": "Neues Kapitel 9 im Benutzerhandbuch: Geschichten (Zoe & Jil), komplettes Schritt-für-Schritt-Beispiel des KI-Geschichten-Imports (inkl. kopierbarem JSON-Beispiel), JSON-Datei-Import & Sammelband (PDF)"
+      },
+      {
+        "type": "improvement",
+        "text": "Kapitel 3, 6 & 7 im Benutzerhandbuch um Seitenumbrüche mit Seitennummer, Kapitel-Inhaltsverzeichnis, Vorlese- & Buchmodus, PDF-Fußzeile und 1-Klick Raspberry-Pi-Sync ergänzt"
+      }
+    ]
+  },
+  {
     "version": "2.4.0",
     "date": "2026-12-27",
     "title": "Geschichten-Buchmodus, PDF-Sammelband, Kapitel-Inhaltsverzeichnis & 1-Klick Pi-Sync",

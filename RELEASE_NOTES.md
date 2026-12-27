@@ -1,15 +1,11 @@
-# EasyQuill v2.4.0 🪶
+# EasyQuill v2.4.1 🪶
 
-Großes Komfort-Release für **Gute-Nacht-Geschichten**, **lange Anleitungen** und den **Raspberry-Pi-Sync**!
+Dokumentations-Update für das integrierte **Benutzerhandbuch**!
 
-## ✨ Neuerungen in v2.4.0
+## ✨ Neuerungen in v2.4.1
 
-- 📄 **PDF-Fußzeile mit Seitenzahlen:** Jeder PDF-Ausdruck erhält jetzt automatisch eine dezente Buch-Fußzeile mit Titel, Ersteller und **`Seite X / Y`**.
-- 📚 **Geschichten-Sammelband (PDF-Buch):** Im Reiter *Geschichten* mehrere Geschichten für **Zoe** oder **Jil** anhaken und als ein einziges PDF-Buch mit Deckblatt, Inhaltsverzeichnis und fortlaufenden Seitenzahlen ausdrucken.
-- 🌙 **Vorlese- & Buchmodus (Vollbild):** Ruhiger Lesemodus fürs Tablet mit **Sepia-, Nachtlicht- und Hell-Design**, Schriftgrößen-Regler, seitenweisem Blättern an deinen `<!-- pagebreak -->`-Umbrüchen und 1-Klick-Vorlesen.
-- 📑 **Kapitel-Inhaltsverzeichnis (Schnellsprung):** Alle `#` / `##` / `###`-Überschriften übersichtlich im Menü – perfekt für lange Anleitungen und mehrteilige Geschichten.
-- ✨ **Umwandlungs-Prompt im KI-Dialog:** Direkt im *KI-Prompt & Import*-Dialog zwischen *„Neue Geschichte“* und *„Fertige umwandeln“* umschalten.
-- ☁️ **1-Klick Raspberry-Pi-Sync:** Direkt über das Cloud-Sync-Icon oben in der Startleiste mit Anzeige des letzten Sync-Zeitpunkts.
+- 📖 **Neues Kapitel 9 im Benutzerhandbuch:** Vollständige Anleitung für **Geschichten (Zoe & Jil)** inkl. **Schritt-für-Schritt-Beispiel des KI-Geschichten-Imports** (mit kopierbarem JSON-Beispiel für *„Der kleine Wolken-Wal und das Mondlied“*), direktem JSON-Datei-Import und **Sammelband (PDF)**.
+- 📝 **Aktualisierte Kapitel 3, 6 & 7:** Dokumentiert jetzt auch Seitenumbrüche mit Seitennummer, Kapitel-Inhaltsverzeichnis, Vorlese- & Buchmodus, PDF-Fußzeile und den 1-Klick Raspberry-Pi-Sync.
 
 ## 📲 Installation (Android)
 

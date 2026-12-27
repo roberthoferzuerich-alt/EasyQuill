@@ -64,6 +64,12 @@ Der Markdown-Editor richtet sich an alle, die strukturiert, ablenkungsfrei und p
   2. **Positionieren & Skalieren:** Ziehe den Rahmen an die gewünschte Stelle im Text (EasyQuill erkennt automatisch *Links*, *Zentriert* oder *Rechts* – alternativ oben per Chip wählbar) und ändere die Größe über den **Eck-Griff** unten rechts.
   3. **Fixieren (`✓ Fixieren`):** Verankert das Bild am gewählten Absatz (`![Bild|float=left,width=200](eqimg://...)`). In der **Vorschau** und beim **HTML-Export** fließt der Text anschließend sauber seitlich neben und in voller Breite unterhalb des Bildrahmens herum!
 
+### Seitenumbrüche mit Seitennummer, Inhaltsverzeichnis & Suchen/Ersetzen
+* **Seitenumbruch (`<!-- pagebreak -->`):** Über das **Seitenumbruch-Symbol** in der Toolbar fügst du einen expliziten Seitenumbruch ein. In der Vorschau erscheint eine saubere Trennlinie inkl. **Seitennummer-Plakette** (z. B. `Seitenumbruch` + **`Seite 2 / 3`**). Beim PDF- und HTML-Druck beginnt danach automatisch eine neue A4-Seite.
+* **Kapitel-Inhaltsverzeichnis:** Tippe in der AppBar (oder im `⋮`-Menü) auf das **Inhaltsverzeichnis-Symbol**, um alle `#`-, `##`- und `###`-Überschriften mit Zeilennummer zu sehen und mit einem Klick zum gewünschten Kapitel zu springen.
+* **Vorlese- & Buchmodus (Vollbild):** Tippe auf das **📖 Buch-Symbol** (oder `⋮ → Vorlese- & Buchmodus`), um die Geschichte im ruhigen Vollbild-Modus zu lesen – mit **Sepia-, Nachtlicht- und Hell-Design**, Schriftgrößen-Regler, seitenweisem Blättern entlang der Seitenumbrüche und **1-Klick-Vorlesen (TTS)**.
+* **Suchen & Ersetzen:** Über das **🔍 Lupen-Symbol** durchsuchst du das aktuelle Dokument live; über `⋮ → Suchen & Ersetzen` öffnest du den Suchen-&-Ersetzen-Dialog inkl. **Rückgängig / Wiederholen**.
+
 ### Vorlagen & Zwischenablage-Import
 * Beim Erstellen einer neuen Notiz kannst du fertige **Vorlagen** (*Checkliste*, *Meeting*, *Tagebuch*, *Projekt-Notiz*) nutzen.
 * Mit **Markdown aus Zwischenablage** übernimmst du kopierte Texte (z. B. Chat-Verläufe oder Dokumentation) mit einem Tipp direkt als formatierte Markdown-Notiz.
@@ -116,7 +122,7 @@ Erkannte Stellen werden direkt im Markdown-Editor farblich markiert (Wellenlinie
 ## 6. Import, Export & Drucken
 
 * **Dateien importieren:** Über `⋮ → Dateien importieren` auf der Startseite importierst du `.txt`- und `.md`-Dateien direkt als neue Notizen.
-* **PDF-Export:** Erzeugt sauber formatierte PDF-Dokumente mit Unicode-Schriftarten (inkl. Umlauten, Gedankenstrichen, Pfeilen, Tabellen, Code-Blöcken und eingebetteten Bildern).
+* **PDF-Export mit Buch-Fußzeile:** Erzeugt sauber formatierte PDF-Dokumente mit Unicode-Schriftarten (inkl. Umlauten, Gedankenstrichen, Pfeilen, Tabellen, Code-Blöcken und eingebetteten Bildern) sowie einer dezenten **Buch-Fußzeile** mit Titel, Ersteller und **`Seite X / Y`** auf jeder Seite.
 * **HTML-Export:** Exportiert Rich-Text- und Markdown-Notizen als eigenständige, formatierte `.html`-Datei zum Teilen oder Öffnen im Browser.
 * **Drucken (Markdown):** Druckt wahlweise die formatierte Vorschau oder den reinen Markdown-Quellcode direkt über den System-Druckdialog.
 
@@ -131,6 +137,11 @@ EasyQuill speichert alle Daten **zu 100 % lokal** – ohne Cloud-Zwang und ohne 
 * **Einzelner Beitrag:** Halte eine Notiz-Kachel lange gedrückt → **„Für Android/WebApp kopieren“** (kopiert den Beitrag inkl. Formatierung, Markdown, Bildern, Farben & Tags in die Zwischenablage).
 * **Alle Beiträge:** Im Screen *Android ↔ WebApp kopieren* über **„Alle als JSON speichern/teilen“** oder **„In Zwischenablage kopieren“**.
 * **Übernehmen mit Vorschau & Duplikat-Schutz:** Auf dem Zielgerät die `.json`-Datei laden oder den Text einfügen (`Strg+V` / *Aus Zwischenablage einfügen*), gewünschte Beiträge per Checkbox auswählen (bereits vorhandene Einträge werden automatisch erkannt) und auf **„Übernehmen“** tippen.
+
+### 1-Klick Heimnetz-Sync (Raspberry Pi `/tmp`)
+Wenn du EasyQuill parallel auf PC (WebApp) und Android-Tablet nutzt, kannst du alle Beiträge im eigenen WLAN über einen kleinen lokalen Sync-Server auf deinem Raspberry Pi (`server/easyquill_pi_sync.py`) austauschen:
+* **Einrichten:** Einmalig unter **☰ → Android ↔ WebApp kopieren** die Raspberry-Pi-URL (z. B. `http://192.168.1.119:8765`) und optional deine PIN/Token speichern.
+* **1-Klick-Sync auf der Startseite:** Danach reicht oben in der Startleisten-AppBar ein Klick auf das **☁️ Cloud-Sync-Icon** – dort siehst du den letzten Sync-Zeitpunkt und kannst sofort **An Pi senden** oder **Vom Pi laden**.
 
 ### Backups unter Einstellungen → Backup & Wiederherstellung
 
@@ -148,3 +159,54 @@ EasyQuill speichert alle Daten **zu 100 % lokal** – ohne Cloud-Zwang und ohne 
 * **Akzentfarbe:** Wähle aus *Amber*, *Blau*, *Grün*, *Lila*, *Rot* und *Orange*.
 * **Hintergrund-Widgets:** Erstelle unter **Einstellungen → Hintergrund-Widgets** eigene Vorlagen mit Wunschfarbe, Muster und einstellbarer Deckkraft – diese stehen danach direkt im Editor zur Verfügung.
 * **Releases & Neuerungen:** Im Hauptmenü unter **Releases & Neuerungen** findest du jederzeit die vollständige Versionshistorie mit allen neuen Funktionen und Verbesserungen.
+
+---
+
+## 9. Geschichten (Zoe & Jil), KI-Geschichten-Import & Sammelband
+
+Der Reiter **📖 Geschichten** bündelt alle Gute-Nacht-Geschichten und bietet direkte Unter-Filter für **Alle Geschichten**, **Zoe** und **Jil**.
+
+### Zuweisung, Ersteller & Datum
+* **Direkt im Editor zuweisen:** Unterhalb des Titels kannst du jede Geschichte jederzeit per Chip als **Geschichte**, **Zoe** und/oder **Jil** markieren oder umhängen.
+* **Ersteller & Datum:** Rechts neben dem Titel stehen der **Ersteller** (z. B. `Robert`) und das **Datum** (antippbar zum Ändern) – beide erscheinen auch auf den Kacheln der Startseite sowie in der PDF-Fußzeile.
+
+---
+
+### Beispiel: KI-Geschichten-Import (Schritt für Schritt)
+
+Mit dem Button **✨ KI-Prompt & Import** in der Unterleiste von **Geschichten** kannst du Geschichten aus Gemini, ChatGPT oder Antigravity mit wenigen Klicks sauber formatiert in EasyQuill übernehmen.
+
+#### Schritt 1: Prompt-Art wählen & kopieren
+1. Wechsle auf der Startseite in den Reiter **📖 Geschichten** und klicke auf **✨ KI-Prompt & Import**.
+2. Wähle oben die gewünschte **Prompt-Art**:
+   * **Neue Geschichte:** Erstellt einen fertigen Prompt, damit die KI eine neue 3-Kapitel-Geschichte inkl. Seitenumbrüchen schreibt.
+   * **Fertige umwandeln:** Erstellt einen Abschluss-Prompt, den du unter eine *bereits ausgearbeitete Geschichte* im Chat einfügst, um sie unverändert in das EasyQuill-JSON-Format umzuwandeln.
+3. Wähle **Zoe**, **Jil** oder beide aus und klicke auf **Import-Prompt kopieren** (bzw. **Umwandlungs-Prompt kopieren**).
+4. Füge den kopierten Prompt in deinen KI-Chat ein und sende ihn ab.
+
+#### Schritt 2: Beispiel einer fertigen KI-JSON-Antwort
+Die KI antwortet mit einem gültigen EasyQuill-JSON-Block wie in diesem Beispiel:
+
+```json
+{
+  "title": "Der kleine Wolken-Wal und das Mondlied",
+  "isMarkdown": true,
+  "tags": ["Geschichten", "Zoe", "author:Robert"],
+  "createdAt": "2026-12-27T20:00:00.000",
+  "markdownText": "# Der kleine Wolken-Wal und das Mondlied\n*Eine Gute-Nacht-Geschichte für Zoe*\n\n## Kapitel 1: Die schwimmende Insel am Nachthimmel\n\nHoch über den verschneiten Dächern lebte ein winziger Wolken-Wal namens **Balo**. Jeden Abend schwamm er von einer Sternengruppe zur nächsten und zählte, ob alle Lichter funkelten.\n\n<!-- pagebreak -->\n\n## Kapitel 2: Ein Konzert aus Sternenklang\n\nBalo blies eine schillernde Fontäne aus klingenden Seifenblasen in den Nachthimmel. Der Mond lächelte erleichtert und summte wieder sein sanftes Schlaflied.\n\n*Gute Nacht, Zoe!*"
+}
+```
+
+> **Tipp:** Du musst das JSON nicht mühsam bereinigen – selbst wenn die KI noch Text davor/danach oder ` ```json ... ``` `-Markierungen ausgibt, erkennt und extrahiert EasyQuill den JSON-Block automatisch.
+
+#### Schritt 3: In EasyQuill einfügen & sofort öffnen
+1. Kopiere die JSON-Antwort der KI in die Zwischenablage.
+2. Klicke im Dialog **✨ KI-Prompt & Import** bei Punkt 2 auf **Einfügen** (oder drücke `Strg+V`).
+3. Klicke auf **Importieren & öffnen**.
+4. **Ergebnis:** EasyQuill speichert die Geschichte automatisch im Reiter **Geschichten**, weist **Zoe**/**Jil**, **Ersteller (`Robert`)** und **Datum** zu, setzt den **Seitenumbruch inkl. Seitennummer (`Seite 2 / 2`)** und öffnet sie direkt im Markdown-Editor!
+
+---
+
+### Direkter JSON-Datei-Import & Sammelband (PDF-Buch)
+* **JSON importieren:** Über den Button **JSON importieren** in der Geschichten-Leiste lädst du eine gespeicherte `.json`-Datei direkt in den Geschichten-Reiter und weist alle enthaltenen Geschichten mit 1 Klick **Zoe** und/oder **Jil** zu.
+* **Sammelband (PDF):** Über **📚 Sammelband (PDF)** wählst du mehrere Geschichten aus, vergibst einen Buchtitel (z. B. *„Zoes Geschichtenbuch“*) und erzeugst mit 1 Klick ein komplettes **PDF-Buch** mit **Deckblatt, Inhaltsverzeichnis und fortlaufenden Seitenzahlen**.
