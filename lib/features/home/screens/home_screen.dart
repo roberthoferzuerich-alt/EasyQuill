@@ -7,6 +7,7 @@ import '../../../data/models/note_model.dart';
 import '../../../data/services/bundled_plans_service.dart';
 import '../../../data/services/database_service.dart';
 import '../../../data/services/pin_lock_service.dart';
+import '../../../data/services/web_file_download.dart';
 import '../../editor/screens/editor_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -189,9 +190,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _noteMatchesStoryName(NoteModel note, String name) {
     final lowerName = name.toLowerCase();
-    if (note.tags.any((t) => t.toLowerCase() == lowerName)) {
-      return true;
+    final lowerTags = note.tags.map((t) => t.toLowerCase()).toSet();
+
+    // Wenn explizit Zoe oder Jil als Tag zugewiesen wurde, hat diese Zuweisung Vorrang
+    // (damit man bestehende Geschichten sauber zwischen Zoe und Jil umhängen kann).
+    final hasExplicitPersonTag = _storyLinks.any(
+      (person) => lowerTags.contains(person.toLowerCase()),
+    );
+    if (hasExplicitPersonTag) {
+      return lowerTags.contains(lowerName);
     }
+
     final pattern = RegExp(
       r'\b' + RegExp.escape(name) + r's?\b',
       caseSensitive: false,
@@ -634,6 +643,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       _importFiles();
                     } else if (value == 'import_clipboard_md') {
                       _importMarkdownFromClipboard();
+                    } else if (value == 'export_json') {
+                      _exportAllNotesAsJson();
+                    } else if (value == 'import_json') {
+                      _importNotesFromJsonFile();
                     }
                   },
                   itemBuilder: (context) => <PopupMenuEntry<dynamic>>[
@@ -687,6 +700,27 @@ class _HomeScreenState extends State<HomeScreen> {
                           Icon(Icons.content_paste_go),
                           SizedBox(width: 12),
                           Text('Markdown aus Zwischenablage'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<dynamic>(
+                      value: 'export_json',
+                      child: Row(
+                        children: [
+                          Icon(Icons.download_outlined),
+                          SizedBox(width: 12),
+                          Text('Als JSON exportieren'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem<dynamic>(
+                      value: 'import_json',
+                      child: Row(
+                        children: [
+                          Icon(Icons.upload_file_outlined),
+                          SizedBox(width: 12),
+                          Text('Aus JSON importieren'),
                         ],
                       ),
                     ),
@@ -2466,7 +2500,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showMoveCategoryDialog(List<NoteModel> targetNotes) async {
     if (targetNotes.isEmpty) return;
-    final availableCategories = _categories.where((c) => c != 'Alle').toList();
+    final availableCategories = <String>[
+      ..._categories.where((c) => c != 'Alle'),
+      for (final person in _storyLinks)
+        if (!_categories.contains(person)) person,
+    ];
     final selectedTags = targetNotes.length == 1
         ? Set<String>.from(targetNotes.first.tags)
         : <String>{};
@@ -2477,7 +2515,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, setDialogState) => AlertDialog(
           title: Text(
             targetNotes.length == 1
-                ? 'Kategorien zuweisen'
+                ? 'Kategorien & Geschichten zuweisen'
                 : 'Kategorien (${targetNotes.length} Notizen)',
           ),
           content: availableCategories.isEmpty
@@ -2488,12 +2526,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: availableCategories.map((cat) {
                       final checked = selectedTags.contains(cat);
                       return CheckboxListTile(
-                        title: Text(cat),
+                        title: Text(
+                          _storyLinks.contains(cat) ? 'Geschichte: $cat' : cat,
+                        ),
                         value: checked,
                         onChanged: (val) {
                           setDialogState(() {
                             if (val == true) {
                               selectedTags.add(cat);
+                              if (_storyLinks.contains(cat)) {
+                                selectedTags.add(_storiesCategory);
+                              }
                             } else {
                               selectedTags.remove(cat);
                             }
@@ -2556,6 +2599,127 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context) => MarkdownEditorScreen(note: newNote),
       ),
     ).then((_) => _loadCategories());
+  }
+
+  Future<void> _exportAllNotesAsJson() async {
+    try {
+      final jsonStr = await DatabaseService.exportNotesToJson();
+      final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+      final now = DateTime.now();
+      final fileName =
+          'easy_quill_export_${now.year}_${now.month.toString().padLeft(2, '0')}_${now.day.toString().padLeft(2, '0')}.json';
+
+      if (kIsWeb) {
+        await WebFileDownload.downloadBytes(bytes: bytes, fileName: fileName);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('JSON-Export „$fileName“ heruntergeladen.')),
+        );
+      } else if (Platform.isAndroid || Platform.isIOS) {
+        final output = await FilePicker.platform.saveFile(
+          dialogTitle: 'Notizen als JSON exportieren',
+          fileName: fileName,
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+          bytes: bytes,
+        );
+        if (output != null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('JSON-Export gespeichert.')),
+          );
+        }
+      } else {
+        final output = await FilePicker.platform.saveFile(
+          dialogTitle: 'Notizen als JSON exportieren',
+          fileName: fileName,
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+        );
+        if (output != null) {
+          await File(output).writeAsBytes(bytes);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('JSON-Export gespeichert: $output')),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler beim JSON-Export: $e')),
+      );
+    }
+  }
+
+  Future<void> _importNotesFromJsonFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final picked = result.files.single;
+      String? jsonContent;
+      if (picked.bytes != null) {
+        jsonContent = utf8.decode(picked.bytes!, allowMalformed: true);
+      } else if (picked.path != null && !kIsWeb) {
+        jsonContent = await File(picked.path!).readAsString();
+      }
+      if (jsonContent == null || jsonContent.trim().isEmpty) return;
+
+      final previewNotes = DatabaseService.parseNotesFromJson(jsonContent);
+      if (!mounted) return;
+
+      final mode = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('JSON importieren'),
+          content: Text(
+            '${previewNotes.length} ${previewNotes.length == 1 ? 'Beitrag' : 'Beiträge'} gefunden.\n\n'
+            'Möchtest du die Beiträge zu deinen vorhandenen hinzufügen oder alle bestehenden ersetzen?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, 'replace'),
+              child: const Text(
+                'Alle ersetzen',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'append'),
+              child: const Text('Hinzufügen'),
+            ),
+          ],
+        ),
+      );
+
+      if (mode == null) return;
+      final count = await DatabaseService.importNotesFromJson(
+        jsonContent,
+        replaceExisting: mode == 'replace',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '$count ${count == 1 ? 'Beitrag' : 'Beiträge'} erfolgreich aus JSON importiert!',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler beim JSON-Import: $e')),
+      );
+    }
   }
 
   Future<void> _importMarkdownFromClipboard() async {

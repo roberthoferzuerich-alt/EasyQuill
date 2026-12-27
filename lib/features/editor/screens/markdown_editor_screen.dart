@@ -24,6 +24,7 @@ import '../../../data/services/database_service.dart';
 import '../../../data/services/markdown_image_store.dart';
 import '../../../data/services/pdf_export_helper.dart';
 import '../../../data/services/tts_service.dart';
+import '../../../data/services/web_file_download.dart';
 import '../../../theme/background_pattern_painter.dart';
 
 enum ViewMode { editor, preview, split }
@@ -60,6 +61,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   bool _showTtsBar = false;
   bool _isSpeaking = false;
   double _ttsRate = 1.0;
+  late List<String> _tags;
 
   @override
   void initState() {
@@ -67,6 +69,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _textController = _MarkdownSyntaxController(text: widget.note.markdownText);
     _titleController = TextEditingController(text: widget.note.title);
     _reminderAt = widget.note.reminderAt;
+    _tags = List<String>.from(widget.note.tags);
     _runMarkdownLint();
     _textController.addListener(_onBodyChanged);
     _initImagesAndCompact();
@@ -249,6 +252,54 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     }
   }
 
+  void _toggleStoryTag(String tag) {
+    setState(() {
+      if (_tags.contains(tag)) {
+        _tags.remove(tag);
+      } else {
+        _tags.add(tag);
+        if ((tag == 'Zoe' || tag == 'Jil') && !_tags.contains('Geschichten')) {
+          _tags.add('Geschichten');
+        }
+      }
+      widget.note.tags = List<String>.from(_tags);
+    });
+    _scheduleAutoSave();
+  }
+
+  Future<void> _exportJson() async {
+    try {
+      await _saveNote();
+      final title = _titleController.text.trim().isEmpty
+          ? 'Notiz'
+          : _titleController.text.trim();
+      final safeTitle = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final fileName = '$safeTitle.json';
+      final jsonStr = DatabaseService.exportSingleNoteToJson(widget.note);
+      final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+
+      if (kIsWeb) {
+        await WebFileDownload.downloadBytes(bytes: bytes, fileName: fileName);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('JSON-Datei „$fileName“ heruntergeladen!')),
+          );
+        }
+      } else {
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/$fileName');
+        await file.writeAsBytes(bytes);
+        await Share.shareXFiles([XFile(file.path)], subject: 'JSON Export: $title');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Fehler beim JSON-Export: $e')));
+      }
+    }
+  }
+
   Future<void> _openQrDialog() async {
     await showDialog<void>(
       context: context,
@@ -428,6 +479,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
     widget.note.title = title.isEmpty ? 'Unbenannte Notiz' : title;
     widget.note.markdownText = _textController.text;
+    widget.note.tags = List<String>.from(_tags);
     widget.note.updatedAt = DateTime.now();
     widget.note.reminderAt = _reminderAt;
     await _databaseService.saveNote(widget.note);
@@ -812,6 +864,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   case 'export_pdf':
                     _exportPdf();
                     break;
+                  case 'export_json':
+                    _exportJson();
+                    break;
                   case 'print_source':
                     _printSource();
                     break;
@@ -879,6 +934,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                 const PopupMenuItem<String>(
                   value: 'export_pdf',
                   child: Text('Export als PDF'),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'export_json',
+                  child: Text('Export als JSON'),
                 ),
                 const PopupMenuItem<String>(
                   value: 'print_source',
@@ -1106,6 +1165,51 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   border: InputBorder.none,
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                ),
+              ),
+            ),
+            // Direkte Zuweisungs-Leiste für Geschichten (Zoe / Jil) bei neuen & bestehenden Dokumenten
+            Container(
+              key: const Key('markdown_story_assignment_bar'),
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.auto_stories_outlined,
+                      size: 15,
+                      color: textColor.withValues(alpha: 0.65),
+                    ),
+                    const SizedBox(width: 6),
+                    FilterChip(
+                      key: const Key('md_assign_story_chip'),
+                      label: const Text(
+                        'Geschichte',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      selected: _tags.contains('Geschichten'),
+                      onSelected: (_) => _toggleStoryTag('Geschichten'),
+                    ),
+                    const SizedBox(width: 6),
+                    FilterChip(
+                      key: const Key('md_assign_zoe_chip'),
+                      label: const Text('Zoe', style: TextStyle(fontSize: 12)),
+                      visualDensity: VisualDensity.compact,
+                      selected: _tags.contains('Zoe'),
+                      onSelected: (_) => _toggleStoryTag('Zoe'),
+                    ),
+                    const SizedBox(width: 6),
+                    FilterChip(
+                      key: const Key('md_assign_jil_chip'),
+                      label: const Text('Jil', style: TextStyle(fontSize: 12)),
+                      visualDensity: VisualDensity.compact,
+                      selected: _tags.contains('Jil'),
+                      onSelected: (_) => _toggleStoryTag('Jil'),
+                    ),
+                  ],
                 ),
               ),
             ),

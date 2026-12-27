@@ -1,12 +1,12 @@
-# EasyQuill v2.1.0 🪶
+# EasyQuill v2.2.0 🪶
 
-Neues Funktions-Release von **EasyQuill** mit **1-Klick Heimnetz-Sync über deinen Raspberry Pi (`/tmp`)** — komplett ohne Cloud!
+Neues Funktions-Release von **EasyQuill** mit **direkter Zoe/Jil-Zuweisung im Markdown-Editor** und **1-Klick JSON-Export & -Import**.
 
-## ✨ Neuerungen in v2.1.0
+## ✨ Neuerungen in v2.2.0
 
-- 🏠 **Heimnetz-Sync (Raspberry Pi `/tmp`):** Direkt unter *☰ → Android ↔ WebApp kopieren* kannst du jetzt deine Raspberry-Pi-URL (und optional einen PIN/Token) hinterlegen und Beiträge per 1-Klick **„An Raspberry Pi senden“** oder **„Vom Raspberry Pi laden“**.
-- 🐍 **Fertiger Python-Sync-Server:** Im Ordner `server/easyquill_pi_sync.py` liegt der fertige, leichtgewichtige Python-3-Server (ohne Fremdabhängigkeiten), der die Daten atomar in `/tmp/easyquill_sync.json` speichert – inkl. Kurzanleitung in `server/README_RASPBERRY_PI.md`.
-- 📲 **Android-Netzwerkfreigabe:** `INTERNET` und lokales `http://` im Heimnetz (`usesCleartextTraffic`) sind jetzt direkt in der Release-APK aktiviert.
+- 👧 **Zoe & Jil direkt im Markdown-Editor zuweisen:** Unter dem Titel jeder neuen oder bestehenden Markdown-Notiz erscheinen jetzt die Chips **Geschichte**, **Zoe** und **Jil** – mit 1 Klick zuweisen, ändern oder für beide aktivieren.
+- 🔄 **Sauberes Umhängen bestehender Geschichten:** Explizite `Zoe`-/`Jil`-Zuweisungen haben beim Filtern Vorrang (und sind auch im Kategorien-Dialog auf dem Startbildschirm wählbar).
+- 📦 **Direkter JSON-Export & -Import:** Im `⋮`-Menü auf dem Startbildschirm stehen jetzt direkt **„Als JSON exportieren“** und **„Aus JSON importieren“** bereit, und im Markdown-Editor gibt es zusätzlich **„Export als JSON“** für die aktuell geöffnete Datei.
 
 ## 📲 Installation (Android)
 

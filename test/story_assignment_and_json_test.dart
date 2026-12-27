@@ -1,0 +1,169 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'package:easy_quill/data/models/note_model.dart';
+import 'package:easy_quill/data/services/database_backend.dart';
+import 'package:easy_quill/data/services/database_service.dart';
+import 'package:easy_quill/features/editor/screens/markdown_editor_screen.dart';
+import 'package:easy_quill/features/home/screens/home_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _StoryTestBackend implements DatabaseBackend {
+  final List<NoteModel> _notes;
+  int _nextId = 10;
+  final StreamController<List<NoteModel>> _controller =
+      StreamController<List<NoteModel>>.broadcast();
+
+  _StoryTestBackend(List<NoteModel> initial)
+    : _notes = List<NoteModel>.from(initial);
+
+  @override
+  Stream<List<NoteModel>> get notesStream => _controller.stream;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<List<NoteModel>> getAllNotes() async => List<NoteModel>.from(_notes);
+
+  @override
+  Future<void> saveNote(NoteModel note) async {
+    if (note.id == NoteModel.autoIncrementId || note.id <= 0) {
+      note.id = _nextId++;
+      _notes.add(note);
+    } else {
+      final idx = _notes.indexWhere((n) => n.id == note.id);
+      if (idx >= 0) {
+        _notes[idx] = note;
+      } else {
+        _notes.add(note);
+      }
+    }
+    _controller.add(List<NoteModel>.from(_notes));
+  }
+
+  @override
+  Future<void> deleteNote(int id) async {
+    _notes.removeWhere((n) => n.id == id);
+    _controller.add(List<NoteModel>.from(_notes));
+  }
+
+  @override
+  Future<void> replaceAllNotes(List<NoteModel> notes) async {
+    _notes
+      ..clear()
+      ..addAll(notes);
+    _controller.add(List<NoteModel>.from(_notes));
+  }
+
+  @override
+  Future<String> getStoragePath() async => '/tmp/default.isar';
+
+  @override
+  Future<void> createBackup(String targetPath) async {}
+
+  @override
+  Future<Uint8List> getBackupBytes() async => Uint8List(0);
+
+  @override
+  Future<String> getBackupsDirectoryPath() async => '/tmp/backups';
+
+  @override
+  Future<String> createLocalBackup({String prefix = 'backup'}) async =>
+      '/tmp/backups/$prefix.isar';
+
+  @override
+  Future<List<String>> getLocalBackupPaths() async => [];
+
+  @override
+  Future<void> deleteBackup(String path) async {}
+
+  @override
+  Future<bool> restoreBackup(String backupPath) async => true;
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({
+      'bundled_plans_seeded_v1': true,
+      'manuals_tree_root_path': '',
+    });
+  });
+
+  testWidgets(
+    'MarkdownEditorScreen allows assigning and reassigning Zoe & Jil on new and existing stories',
+    (WidgetTester tester) async {
+      final now = DateTime(2026, 12, 27);
+      final note = NoteModel(
+        title: 'Die Sternenbrücke',
+        contentJson: '',
+        createdAt: now,
+        updatedAt: now,
+        isMarkdown: true,
+        markdownText: 'Eine neue Geschichte.',
+        tags: [],
+      );
+      DatabaseService.setBackendForTesting(_StoryTestBackend([]));
+
+      await tester.pumpWidget(
+        MaterialApp(home: MarkdownEditorScreen(note: note)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('markdown_story_assignment_bar')),
+        findsOneWidget,
+      );
+
+      // Zoe zuweisen -> setzt automatisch "Zoe" und "Geschichten"
+      await tester.tap(find.byKey(const Key('md_assign_zoe_chip')));
+      await tester.pumpAndSettle();
+      expect(note.tags, containsAll(['Geschichten', 'Zoe']));
+
+      // Umhängen auf Jil (Zoe abwählen, Jil anwählen)
+      await tester.tap(find.byKey(const Key('md_assign_zoe_chip')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('md_assign_jil_chip')));
+      await tester.pumpAndSettle();
+      expect(note.tags, containsAll(['Geschichten', 'Jil']));
+      expect(note.tags, isNot(contains('Zoe')));
+    },
+  );
+
+  testWidgets(
+    'HomeScreen respects explicit Jil reassignment even if text mentions Zoe',
+    (WidgetTester tester) async {
+      final now = DateTime(2026, 12, 27);
+      final reassignedStory = NoteModel(
+        title: 'Zauberwald für Zoe',
+        contentJson: '',
+        createdAt: now,
+        updatedAt: now,
+        isMarkdown: true,
+        markdownText: 'Ursprünglich für Zoe, jetzt explizit Jil zugewiesen.',
+        tags: ['Geschichten', 'Jil'],
+      )..id = 1;
+
+      DatabaseService.setBackendForTesting(
+        _StoryTestBackend([reassignedStory]),
+      );
+
+      await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Geschichten'));
+      await tester.pumpAndSettle();
+
+      // Unter Zoe darf die explizit auf Jil umgehängte Geschichte NICHT mehr stehen
+      await tester.tap(find.byKey(const Key('story_link_Zoe')));
+      await tester.pumpAndSettle();
+      expect(find.text('Zauberwald für Zoe'), findsNothing);
+
+      // Unter Jil erscheint sie sofort
+      await tester.tap(find.byKey(const Key('story_link_Jil')));
+      await tester.pumpAndSettle();
+      expect(find.text('Zauberwald für Zoe'), findsOneWidget);
+    },
+  );
+}

@@ -1,5 +1,25 @@
 [
   {
+    "version": "2.2.0",
+    "date": "2026-12-27",
+    "title": "Direkte Zoe/Jil-Zuweisung im Markdown-Editor & 1-Klick JSON-Export/Import",
+    "summary": "Neue und bestehende Markdown-Geschichten lassen sich jetzt direkt im Editor (und in der Übersicht) per 1-Klick Zoe und/oder Jil zuweisen oder umhängen; zudem ist JSON-Export & -Import direkt im Hauptmenü und im Editor verfügbar.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neue Zuweisungs-Leiste („Geschichte“, „Zoe“, „Jil“) direkt unter dem Titel im Markdown-Editor – ideal beim Erstellen neuer Geschichten und zum Ändern bestehender Zuweisungen"
+      },
+      {
+        "type": "feature",
+        "text": "Direkter 1-Klick „Als JSON exportieren“ & „Aus JSON importieren“ im ⋮-Menü auf dem Startbildschirm sowie „Export als JSON“ für einzelne Dokumente im Markdown-Editor"
+      },
+      {
+        "type": "improvement",
+        "text": "Explizite Zoe-/Jil-Zuweisungen haben beim Filtern jetzt Vorrang vor Text-Schlüsselwörtern, sodass umgehängte Geschichten sauber wechseln; zudem sind Zoe & Jil im Kategorien-Dialog auf dem Startbildschirm wählbar"
+      }
+    ]
+  },
+  {
     "version": "2.1.0",
     "date": "2026-12-24",
     "title": "Heimnetz-Sync über Raspberry Pi (/tmp/easyquill_sync.json)",
