@@ -128,6 +128,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(note.tags, containsAll(['Geschichten', 'Jil']));
       expect(note.tags, isNot(contains('Zoe')));
+
+      // Ersteller & Datum rechts vom Titel prüfen und Ersteller zuweisen
+      expect(find.byKey(const Key('markdown_author_chip')), findsOneWidget);
+      expect(find.byKey(const Key('markdown_date_chip')), findsOneWidget);
+      expect(find.text('27.12.2026'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('markdown_author_chip')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('markdown_author_dialog_field')),
+        'Robert',
+      );
+      await tester.tap(find.byKey(const Key('markdown_author_dialog_save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Robert'), findsOneWidget);
+      expect(note.tags, contains('author:Robert'));
     },
   );
 

@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.2.1",
+    "date": "2026-12-27",
+    "title": "Ersteller- & Datums-Zuweisung rechts neben dem Titel",
+    "summary": "Im Markdown-Editor erscheinen jetzt direkt rechts neben dem Titel interaktive Chips für Ersteller und Datum (inkl. Schnellauswahl, Datums-Picker und automatischer Speicherung).",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer Ersteller-Chip rechts vom Titel mit Schnellauswahl (Robert, Opa, Mama, Zoe, Jil) und Freitext – wird als Standard gemerkt und per JSON/Pi-Sync mitübertragen"
+      },
+      {
+        "type": "feature",
+        "text": "Neuer Datum-Chip (TT.MM.JJJJ) rechts vom Titel mit integriertem Datums-Picker zum einfachen Anpassen des Dokumentdatums"
+      }
+    ]
+  },
+  {
     "version": "2.2.0",
     "date": "2026-12-27",
     "title": "Direkte Zoe/Jil-Zuweisung im Markdown-Editor & 1-Klick JSON-Export/Import",

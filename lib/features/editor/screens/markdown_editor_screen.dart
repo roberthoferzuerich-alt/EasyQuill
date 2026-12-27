@@ -11,6 +11,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import '../services/markdown_lint_engine.dart';
@@ -58,10 +59,15 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   final FocusNode _searchFocusNode = FocusNode();
   List<({int start, int end})> _searchMatches = const [];
   int _activeSearchMatchIndex = -1;
+  static const String _authorTagPrefix = 'author:';
+  static const String _defaultAuthorPrefsKey = 'default_note_author';
+
   bool _showTtsBar = false;
   bool _isSpeaking = false;
   double _ttsRate = 1.0;
   late List<String> _tags;
+  late DateTime _noteDate;
+  String _author = '';
 
   @override
   void initState() {
@@ -70,6 +76,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _titleController = TextEditingController(text: widget.note.title);
     _reminderAt = widget.note.reminderAt;
     _tags = List<String>.from(widget.note.tags);
+    _noteDate = widget.note.createdAt;
+    _author = _extractAuthorFromTags(_tags);
+    _loadDefaultAuthorIfEmpty();
     _runMarkdownLint();
     _textController.addListener(_onBodyChanged);
     _initImagesAndCompact();
@@ -250,6 +259,176 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     if (mounted && _showSearchBar && _searchController.text.isNotEmpty) {
       _updateSearchMatches(_searchController.text, jumpToActive: false);
     }
+  }
+
+  String _extractAuthorFromTags(List<String> tags) {
+    for (final t in tags) {
+      if (t.startsWith(_authorTagPrefix)) {
+        return t.substring(_authorTagPrefix.length).trim();
+      }
+    }
+    return '';
+  }
+
+  Future<void> _loadDefaultAuthorIfEmpty() async {
+    if (_author.isNotEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_defaultAuthorPrefsKey)?.trim() ?? '';
+    if (!mounted || saved.isEmpty || _author.isNotEmpty) return;
+    setState(() {
+      _author = saved;
+      _syncAuthorTag();
+    });
+  }
+
+  void _syncAuthorTag() {
+    _tags.removeWhere((t) => t.startsWith(_authorTagPrefix));
+    final clean = _author.trim();
+    if (clean.isNotEmpty) {
+      _tags.add('$_authorTagPrefix$clean');
+    }
+    widget.note.tags = List<String>.from(_tags);
+  }
+
+  String _formatShortDate(DateTime dt) {
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    return '$d.$m.${dt.year}';
+  }
+
+  Future<void> _editAuthorDialog() async {
+    var draft = _author;
+    const suggestions = ['Robert', 'Opa', 'Mama', 'Zoe', 'Jil'];
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ersteller zuweisen'),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                key: const Key('markdown_author_dialog_field'),
+                initialValue: _author,
+                autofocus: true,
+                onChanged: (val) => draft = val,
+                decoration: const InputDecoration(
+                  labelText: 'Name des Erstellers',
+                  hintText: 'z. B. Robert',
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onFieldSubmitted: (val) =>
+                    Navigator.pop(dialogContext, val.trim()),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final name in suggestions)
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(name, style: const TextStyle(fontSize: 12)),
+                      onPressed: () => Navigator.pop(dialogContext, name),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            key: const Key('markdown_author_dialog_save'),
+            onPressed: () => Navigator.pop(dialogContext, draft.trim()),
+            child: const Text('Übernehmen'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == null || !mounted) return;
+    setState(() {
+      _author = result;
+      _syncAuthorTag();
+    });
+    if (result.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_defaultAuthorPrefsKey, result);
+    }
+    _scheduleAutoSave();
+  }
+
+  Future<void> _pickNoteDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _noteDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _noteDate = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        _noteDate.hour,
+        _noteDate.minute,
+      );
+      widget.note.createdAt = _noteDate;
+    });
+    _scheduleAutoSave();
+  }
+
+  Widget _buildTitleMetaChips(Color textColor) {
+    return Row(
+      key: const Key('markdown_title_meta_row'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ActionChip(
+          key: const Key('markdown_author_chip'),
+          visualDensity: VisualDensity.compact,
+          avatar: Icon(
+            Icons.person_outline,
+            size: 15,
+            color: textColor.withValues(alpha: 0.75),
+          ),
+          label: Text(
+            _author.isEmpty ? 'Ersteller' : _author,
+            style: TextStyle(
+              fontSize: 12,
+              color: _author.isEmpty
+                  ? textColor.withValues(alpha: 0.6)
+                  : textColor,
+            ),
+          ),
+          onPressed: _editAuthorDialog,
+        ),
+        const SizedBox(width: 6),
+        ActionChip(
+          key: const Key('markdown_date_chip'),
+          visualDensity: VisualDensity.compact,
+          avatar: Icon(
+            Icons.calendar_today_outlined,
+            size: 14,
+            color: textColor.withValues(alpha: 0.75),
+          ),
+          label: Text(
+            _formatShortDate(_noteDate),
+            style: TextStyle(fontSize: 12, color: textColor),
+          ),
+          onPressed: _pickNoteDate,
+        ),
+      ],
+    );
   }
 
   void _toggleStoryTag(String tag) {
@@ -479,7 +658,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
     widget.note.title = title.isEmpty ? 'Unbenannte Notiz' : title;
     widget.note.markdownText = _textController.text;
+    _syncAuthorTag();
     widget.note.tags = List<String>.from(_tags);
+    widget.note.createdAt = _noteDate;
     widget.note.updatedAt = DateTime.now();
     widget.note.reminderAt = _reminderAt;
     await _databaseService.saveNote(widget.note);
@@ -1139,79 +1320,110 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
                   ],
                 ),
               ),
-            // Titel-Eingabefeld in voller Breite (gut erreichbar auf Handy, Tablet & Desktop)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 6.0,
-              ),
-              child: TextField(
-                key: const Key('markdown_title_field'),
-                controller: _titleController,
-                focusNode: _titleFocusNode,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _editorFocusNode.requestFocus(),
-                onChanged: (_) => _scheduleAutoSave(),
-                style: TextStyle(
-                  color: textColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 22,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Titel eingeben...',
-                  hintStyle: TextStyle(
-                    color: textColor.withValues(alpha: 0.55),
+            // Titel-Eingabefeld + rechts daneben (auf breiten Bildschirmen) Ersteller & Datum
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 520;
+                final titleInput = TextField(
+                  key: const Key('markdown_title_field'),
+                  controller: _titleController,
+                  focusNode: _titleFocusNode,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _editorFocusNode.requestFocus(),
+                  onChanged: (_) => _scheduleAutoSave(),
+                  style: TextStyle(
+                    color: textColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 22,
                   ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                ),
-              ),
-            ),
-            // Direkte Zuweisungs-Leiste für Geschichten (Zoe / Jil) bei neuen & bestehenden Dokumenten
-            Container(
-              key: const Key('markdown_story_assignment_bar'),
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+                  decoration: InputDecoration(
+                    hintText: 'Titel eingeben...',
+                    hintStyle: TextStyle(
+                      color: textColor.withValues(alpha: 0.55),
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                  ),
+                );
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      Icons.auto_stories_outlined,
-                      size: 15,
-                      color: textColor.withValues(alpha: 0.65),
-                    ),
-                    const SizedBox(width: 6),
-                    FilterChip(
-                      key: const Key('md_assign_story_chip'),
-                      label: const Text(
-                        'Geschichte',
-                        style: TextStyle(fontSize: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0,
+                        vertical: 6.0,
                       ),
-                      visualDensity: VisualDensity.compact,
-                      selected: _tags.contains('Geschichten'),
-                      onSelected: (_) => _toggleStoryTag('Geschichten'),
+                      child: isWide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(child: titleInput),
+                                const SizedBox(width: 12),
+                                _buildTitleMetaChips(textColor),
+                              ],
+                            )
+                          : titleInput,
                     ),
-                    const SizedBox(width: 6),
-                    FilterChip(
-                      key: const Key('md_assign_zoe_chip'),
-                      label: const Text('Zoe', style: TextStyle(fontSize: 12)),
-                      visualDensity: VisualDensity.compact,
-                      selected: _tags.contains('Zoe'),
-                      onSelected: (_) => _toggleStoryTag('Zoe'),
-                    ),
-                    const SizedBox(width: 6),
-                    FilterChip(
-                      key: const Key('md_assign_jil_chip'),
-                      label: const Text('Jil', style: TextStyle(fontSize: 12)),
-                      visualDensity: VisualDensity.compact,
-                      selected: _tags.contains('Jil'),
-                      onSelected: (_) => _toggleStoryTag('Jil'),
+                    // Direkte Zuweisungs-Leiste für Geschichten (Zoe / Jil) + auf schmalen Handys auch Ersteller & Datum
+                    Container(
+                      key: const Key('markdown_story_assignment_bar'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.auto_stories_outlined,
+                              size: 15,
+                              color: textColor.withValues(alpha: 0.65),
+                            ),
+                            const SizedBox(width: 6),
+                            FilterChip(
+                              key: const Key('md_assign_story_chip'),
+                              label: const Text(
+                                'Geschichte',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              selected: _tags.contains('Geschichten'),
+                              onSelected: (_) => _toggleStoryTag('Geschichten'),
+                            ),
+                            const SizedBox(width: 6),
+                            FilterChip(
+                              key: const Key('md_assign_zoe_chip'),
+                              label: const Text(
+                                'Zoe',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              selected: _tags.contains('Zoe'),
+                              onSelected: (_) => _toggleStoryTag('Zoe'),
+                            ),
+                            const SizedBox(width: 6),
+                            FilterChip(
+                              key: const Key('md_assign_jil_chip'),
+                              label: const Text(
+                                'Jil',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              selected: _tags.contains('Jil'),
+                              onSelected: (_) => _toggleStoryTag('Jil'),
+                            ),
+                            if (!isWide) ...[
+                              const SizedBox(width: 10),
+                              _buildTitleMetaChips(textColor),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
             Divider(
               height: 1,

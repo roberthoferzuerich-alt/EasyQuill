@@ -1,12 +1,11 @@
-# EasyQuill v2.2.0 🪶
+# EasyQuill v2.2.1 🪶
 
-Neues Funktions-Release von **EasyQuill** mit **direkter Zoe/Jil-Zuweisung im Markdown-Editor** und **1-Klick JSON-Export & -Import**.
+Kleines Komfort-Update von **EasyQuill** für den Markdown-Editor.
 
-## ✨ Neuerungen in v2.2.0
+## ✨ Neuerungen in v2.2.1
 
-- 👧 **Zoe & Jil direkt im Markdown-Editor zuweisen:** Unter dem Titel jeder neuen oder bestehenden Markdown-Notiz erscheinen jetzt die Chips **Geschichte**, **Zoe** und **Jil** – mit 1 Klick zuweisen, ändern oder für beide aktivieren.
-- 🔄 **Sauberes Umhängen bestehender Geschichten:** Explizite `Zoe`-/`Jil`-Zuweisungen haben beim Filtern Vorrang (und sind auch im Kategorien-Dialog auf dem Startbildschirm wählbar).
-- 📦 **Direkter JSON-Export & -Import:** Im `⋮`-Menü auf dem Startbildschirm stehen jetzt direkt **„Als JSON exportieren“** und **„Aus JSON importieren“** bereit, und im Markdown-Editor gibt es zusätzlich **„Export als JSON“** für die aktuell geöffnete Datei.
+- 👤 **Ersteller rechts vom Titel:** Direkt neben dem Titel lässt sich jetzt der Ersteller (z. B. *Robert*, *Opa*, *Mama*, *Zoe*, *Jil* oder beliebiger Name) zuweisen – wird als Standard für neue Dokumente gemerkt und beim JSON-/Pi-Sync mitgespeichert.
+- 📅 **Datum rechts vom Titel (`TT.MM.JJJJ`):** Zeigt das Dokumentdatum direkt neben dem Titel an und öffnet per Klick den Datums-Picker zur Anpassung.
 
 ## 📲 Installation (Android)
 
