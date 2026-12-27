@@ -172,6 +172,12 @@ void main() {
       await tester.tap(find.text('Geschichten'));
       await tester.pumpAndSettle();
 
+      // Direkter JSON-Import-Button im Geschichten-Reiter ist sichtbar
+      expect(
+        find.byKey(const Key('stories_json_import_button')),
+        findsOneWidget,
+      );
+
       // Unter Zoe darf die explizit auf Jil umgehängte Geschichte NICHT mehr stehen
       await tester.tap(find.byKey(const Key('story_link_Zoe')));
       await tester.pumpAndSettle();
@@ -181,6 +187,31 @@ void main() {
       await tester.tap(find.byKey(const Key('story_link_Jil')));
       await tester.pumpAndSettle();
       expect(find.text('Zauberwald für Zoe'), findsOneWidget);
+    },
+  );
+
+  test(
+    'DatabaseService.parseNotesFromJson extracts JSON from AI chat ```json ... ``` blocks',
+    () {
+      const aiReply = '''
+Hier ist deine fertige Gute-Nacht-Geschichte für Jil:
+
+```json
+{
+  "title": "Jil und der Sternenkompass",
+  "isMarkdown": true,
+  "tags": ["Geschichten", "Jil", "author:Robert"],
+  "markdownText": "# Jil und der Sternenkompass\\n\\nEs war einmal..."
+}
+```
+
+Viel Spaß beim Vorlesen!
+''';
+      final parsed = DatabaseService.parseNotesFromJson(aiReply);
+      expect(parsed, hasLength(1));
+      expect(parsed.first.title, 'Jil und der Sternenkompass');
+      expect(parsed.first.tags, containsAll(['Geschichten', 'Jil', 'author:Robert']));
+      expect(parsed.first.markdownText, contains('Es war einmal...'));
     },
   );
 }

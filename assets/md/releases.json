@@ -1,5 +1,25 @@
 [
   {
+    "version": "2.3.0",
+    "date": "2026-12-27",
+    "title": "Direkter Geschichten-JSON-Import & KI-Prompt-Import für Zoe & Jil",
+    "summary": "Im Reiter „Geschichten“ stehen jetzt ein direkter JSON-Datei-Import mit Zoe/Jil-Zuweisung sowie ein neuer „KI-Prompt & Import“-Dialog bereit, der einen fertigen Spezial-Prompt kopiert und KI-JSON-Antworten direkt importiert und öffnet.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer Button „JSON importieren“ direkt im Geschichten-Reiter mit 1-Klick-Zuweisung für Zoe und/oder Jil"
+      },
+      {
+        "type": "feature",
+        "text": "Neuer Dialog „KI-Prompt & Import“ im Geschichten-Reiter: kopiert einen fertigen EasyQuill-Geschichten-Prompt für Gemini/ChatGPT (inkl. 3 Kapiteln, Seitenumbrüchen & Ersteller) und importiert die fertige KI-Antwort direkt aus der Zwischenablage"
+      },
+      {
+        "type": "improvement",
+        "text": "JSON-Parser extrahiert automatisch ```json ... ```-Blöcke aus KI-Chat-Antworten, selbst wenn noch einleitender oder abschließender Text mitkopiert wurde"
+      }
+    ]
+  },
+  {
     "version": "2.2.2",
     "date": "2026-12-27",
     "title": "Ersteller & Datum jetzt überall sichtbar (Kacheln, Text- & Markdown-Editor)",

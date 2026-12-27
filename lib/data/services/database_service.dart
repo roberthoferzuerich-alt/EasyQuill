@@ -203,10 +203,30 @@ class DatabaseService {
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
-  /// Parst Notizen aus einem EasyQuill-JSON-Export (Backup-Datei, Transfer-Paket oder Einzelnotiz),
+  /// Parst Notizen aus einem EasyQuill-JSON-Export (Backup-Datei, Transfer-Paket,
+  /// Einzelnotiz oder direkt aus einem KI-Chat kopierter ```json ... ```-Block),
   /// ohne sie direkt zu speichern – ideal für Vorschau & Einzelauswahl.
   static List<NoteModel> parseNotesFromJson(String jsonContent) {
-    final decoded = jsonDecode(jsonContent);
+    var cleaned = jsonContent.trim();
+    // Optionalen Markdown-Code-Fence (```json ... ```) aus KI-Chats entfernen
+    final fenceMatch = RegExp(
+      r'^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$',
+      caseSensitive: false,
+    ).firstMatch(cleaned);
+    if (fenceMatch != null) {
+      cleaned = fenceMatch.group(1)!.trim();
+    } else if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) {
+      // Falls vor/nach dem JSON-Block noch erklärender Chat-Text steht, den JSON-Block extrahieren
+      final embeddedFence = RegExp(
+        r'```json\s*\r?\n([\s\S]*?)\r?\n```',
+        caseSensitive: false,
+      ).firstMatch(cleaned);
+      if (embeddedFence != null) {
+        cleaned = embeddedFence.group(1)!.trim();
+      }
+    }
+
+    final decoded = jsonDecode(cleaned);
     List<dynamic> rawNotes;
     if (decoded is Map<String, dynamic> && decoded['notes'] is List) {
       rawNotes = decoded['notes'] as List<dynamic>;

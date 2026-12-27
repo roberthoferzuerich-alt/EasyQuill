@@ -1,12 +1,12 @@
-# EasyQuill v2.2.2 🪶
+# EasyQuill v2.3.0 🪶
 
-Komfort-Update für **Ersteller & Datum** auf dem Startbildschirm und in beiden Editoren.
+Neues Funktions-Release von **EasyQuill** für den **Geschichten-Workflow mit Zoe & Jil**!
 
-## ✨ Verbesserungen in v2.2.2
+## ✨ Neuerungen in v2.3.0
 
-- 🗂️ **Startbildschirm-Kacheln:** Jede Notiz-Kachel zeigt jetzt rechts neben dem Titel direkt das **Datum** (und falls gesetzt den **Ersteller**).
-- 📝 **Standard-Text-Editor (Rich-Text):** Auch im normalen Text-Editor sind jetzt **Ersteller** und **Datum** direkt rechts vom Titel wählbar.
-- 📱 **Markdown-Editor:** Zeigt Ersteller & Datum jetzt schon ab `420 px` Breite direkt rechts neben dem Titel.
+- 📥 **Direkter Geschichten-JSON-Import:** Direkt im Reiter *Geschichten* neben *Zoe* und *Jil* liegt jetzt der Button **„JSON importieren“**, mit dem du `.json`-Geschichten direkt laden und mit 1 Klick **Zoe** und/oder **Jil** zuweisen kannst.
+- ✨ **KI-Prompt & Import (1-Klick):** Der neue Button **„KI-Prompt & Import“** kopiert einen fertigen Spezial-Prompt für Gemini/ChatGPT (mit 3 Kapiteln, `<!-- pagebreak -->`, Ersteller & Zuweisung) und importiert die fertige KI-Antwort direkt aus der Zwischenablage — inklusive sofortigem Öffnen im Editor.
+- 🧠 **Smarter JSON-Parser:** Erkennt automatisch ```` ```json ... ``` ````-Blöcke aus KI-Antworten, auch wenn noch Begleittext mitkopiert wurde.
 
 ## 📲 Installation (Android)
 

@@ -1424,6 +1424,36 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
             ],
+            const SizedBox(width: 12),
+            ActionChip(
+              key: const Key('stories_json_import_button'),
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(
+                Icons.upload_file_outlined,
+                size: 16,
+                color: colorScheme.primary,
+              ),
+              label: const Text(
+                'JSON importieren',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              onPressed: _importStoriesFromJsonFile,
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              key: const Key('stories_ai_prompt_button'),
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(
+                Icons.auto_awesome,
+                size: 16,
+                color: colorScheme.primary,
+              ),
+              label: const Text(
+                'KI-Prompt & Import',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              onPressed: _showAiStoryImportDialog,
+            ),
           ],
         ),
       ),
@@ -2684,6 +2714,370 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Fehler beim JSON-Export: $e')),
+      );
+    }
+  }
+
+  String _buildAiStoryPrompt(Set<String> recipients) {
+    final names = recipients.isEmpty ? 'Zoe' : recipients.join(' und ');
+    final tagList = [
+      'Geschichten',
+      if (recipients.isEmpty) 'Zoe' else ...recipients,
+    ].map((t) => '"$t"').join(', ');
+    final now = DateTime.now();
+    final isoDate =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T20:00:00';
+
+    return '''
+Schreibe eine liebevolle, spannende Gute-Nacht-Geschichte für $names zum Thema: [THEMA HIER EINFÜGEN].
+
+Gib die fertige Geschichte am Ende **ausschließlich als gültigen EasyQuill-JSON-Block** aus (damit ich sie per 1-Klick direkt in EasyQuill importieren kann):
+
+```json
+{
+  "title": "Titel der Geschichte",
+  "isMarkdown": true,
+  "tags": [$tagList, "author:Robert"],
+  "createdAt": "$isoDate",
+  "markdownText": "# Titel der Geschichte\\n*Eine Gute-Nacht-Geschichte für $names*\\n\\n## Kapitel 1: ...\\n\\nText...\\n\\n<!-- pagebreak -->\\n\\n## Kapitel 2: ...\\n\\nText...\\n\\n<!-- pagebreak -->\\n\\n## Kapitel 3: ...\\n\\nText..."
+}
+```
+
+Regeln:
+- 3 Kapitel mit klaren Überschriften (## Kapitel 1–3) und <!-- pagebreak --> zwischen den Kapiteln für sauberen A4-Druck.
+- Keine umschließenden ```markdown-Blöcke innerhalb von markdownText.
+- Nur gültiges JSON (Zeilenumbrüche als \\n, Anführungszeichen im Text als \\" oder „…“).
+''';
+  }
+
+  /// Öffnet den KI-Geschichten-Dialog:
+  /// 1) Spezial-Prompt für Gemini/ChatGPT/Antigravity kopieren (vorkonfiguriert für Zoe/Jil)
+  /// 2) Fertige JSON-Antwort direkt aus Zwischenablage einfügen, zuweisen & sofort öffnen.
+  Future<void> _showAiStoryImportDialog() async {
+    final pasteController = TextEditingController();
+    final selectedRecipients = <String>{
+      if (_selectedStoryLink != null) _selectedStoryLink! else 'Zoe',
+    };
+    String? errorText;
+
+    final importedNote = await showDialog<NoteModel?>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.auto_awesome, size: 20),
+              SizedBox(width: 8),
+              Expanded(child: Text('KI-Geschichte: Prompt & Import')),
+            ],
+          ),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '1. Zuweisung wählen & Spezial-Prompt kopieren:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final name in _storyLinks)
+                        FilterChip(
+                          key: Key('ai_import_assign_$name'),
+                          label: Text(name),
+                          selected: selectedRecipients.contains(name),
+                          onSelected: (val) {
+                            setDialogState(() {
+                              if (val) {
+                                selectedRecipients.add(name);
+                              } else {
+                                selectedRecipients.remove(name);
+                              }
+                            });
+                          },
+                        ),
+                      FilledButton.tonalIcon(
+                        key: const Key('ai_copy_prompt_button'),
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Import-Prompt kopieren'),
+                        onPressed: () async {
+                          final prompt = _buildAiStoryPrompt(selectedRecipients);
+                          await Clipboard.setData(ClipboardData(text: prompt));
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Spezial-Prompt kopiert! Jetzt in Gemini/ChatGPT einfügen.',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 22),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '2. Fertiges JSON hier einfügen:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        key: const Key('ai_paste_clipboard_button'),
+                        icon: const Icon(Icons.content_paste_go, size: 16),
+                        label: const Text('Einfügen'),
+                        onPressed: () async {
+                          final data = await Clipboard.getData(
+                            Clipboard.kTextPlain,
+                          );
+                          if (data?.text != null) {
+                            setDialogState(() {
+                              pasteController.text = data!.text!;
+                              errorText = null;
+                            });
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const Key('ai_import_json_field'),
+                    controller: pasteController,
+                    maxLines: 6,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText:
+                          'JSON-Antwort der KI hier einfügen (auch inkl. ```json ... ```)...',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) {
+                      if (errorText != null) {
+                        setDialogState(() => errorText = null);
+                      }
+                    },
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorText!,
+                      style: const TextStyle(color: Colors.red, fontSize: 12),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton.icon(
+              key: const Key('ai_import_confirm_button'),
+              icon: const Icon(Icons.check, size: 18),
+              label: const Text('Importieren & öffnen'),
+              onPressed: () async {
+                final raw = pasteController.text.trim();
+                if (raw.isEmpty) {
+                  setDialogState(() {
+                    errorText = 'Bitte zuerst die JSON-Antwort einfügen.';
+                  });
+                  return;
+                }
+                try {
+                  final parsed = DatabaseService.parseNotesFromJson(
+                    raw,
+                  ).where((n) => !n.isDeleted).toList();
+                  if (parsed.isEmpty) {
+                    setDialogState(() {
+                      errorText = 'Keine Geschichte im JSON gefunden.';
+                    });
+                    return;
+                  }
+                  for (final note in parsed) {
+                    final tags = note.tags
+                        .where(
+                          (t) =>
+                              selectedRecipients.isEmpty ||
+                              !_storyLinks.any(
+                                (p) => p.toLowerCase() == t.toLowerCase(),
+                              ),
+                        )
+                        .toSet();
+                    tags.add(_storiesCategory);
+                    tags.addAll(selectedRecipients);
+                    note.tags = tags.toList();
+                    note.isMarkdown = true;
+                  }
+                  await DatabaseService.importSelectedNotes(parsed);
+                  if (!dialogContext.mounted) return;
+                  Navigator.pop(dialogContext, parsed.first);
+                } catch (e) {
+                  setDialogState(() {
+                    errorText =
+                        'Ungültiges JSON-Format. Bitte den kompletten JSON-Block einfügen.';
+                  });
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (importedNote == null || !mounted) return;
+    final all = await _databaseService.getAllNotes();
+    final saved = all.lastWhere(
+      (n) => n.title == importedNote.title,
+      orElse: () => importedNote,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Geschichte „${saved.title}“ importiert!'),
+      ),
+    );
+    _openNoteInEditor(saved);
+  }
+
+  /// Direkter JSON-Import im Reiter „Geschichten“ mit 1-Klick-Zuweisung für Zoe und/oder Jil.
+  Future<void> _importStoriesFromJsonFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final picked = result.files.single;
+      String? jsonContent;
+      if (picked.bytes != null) {
+        jsonContent = utf8.decode(picked.bytes!, allowMalformed: true);
+      } else if (picked.path != null && !kIsWeb) {
+        jsonContent = await File(picked.path!).readAsString();
+      }
+      if (jsonContent == null || jsonContent.trim().isEmpty) return;
+
+      final parsed = DatabaseService.parseNotesFromJson(
+        jsonContent,
+      ).where((n) => !n.isDeleted).toList();
+      if (!mounted) return;
+
+      if (parsed.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Keine aktiven Geschichten in der JSON-Datei gefunden.'),
+          ),
+        );
+        return;
+      }
+
+      // Vorauswahl: aktueller Unter-Link (Zoe oder Jil), sonst Zoe
+      final selectedRecipients = <String>{
+        if (_selectedStoryLink != null) _selectedStoryLink!,
+      };
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Geschichten aus JSON importieren'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${parsed.length} ${parsed.length == 1 ? 'Geschichte' : 'Geschichten'} gefunden. Wem möchtest du sie zuweisen?',
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final name in _storyLinks)
+                      FilterChip(
+                        key: Key('stories_import_assign_$name'),
+                        label: Text(name),
+                        selected: selectedRecipients.contains(name),
+                        onSelected: (val) {
+                          setDialogState(() {
+                            if (val) {
+                              selectedRecipients.add(name);
+                            } else {
+                              selectedRecipients.remove(name);
+                            }
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Abbrechen'),
+              ),
+              FilledButton(
+                key: const Key('stories_json_import_confirm'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Importieren & zuweisen'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (confirmed != true) return;
+
+      for (final note in parsed) {
+        final tags = note.tags
+            .where(
+              (t) =>
+                  selectedRecipients.isEmpty ||
+                  !_storyLinks.any(
+                    (p) => p.toLowerCase() == t.toLowerCase(),
+                  ),
+            )
+            .toSet();
+        tags.add(_storiesCategory);
+        tags.addAll(selectedRecipients);
+        note.tags = tags.toList();
+      }
+
+      final count = await DatabaseService.importSelectedNotes(parsed);
+      if (!mounted) return;
+      final targetLabel = selectedRecipients.isEmpty
+          ? 'Geschichten'
+          : selectedRecipients.join(' & ');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '$count ${count == 1 ? 'Geschichte' : 'Geschichten'} für $targetLabel importiert!',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler beim Geschichten-Import: $e')),
       );
     }
   }
