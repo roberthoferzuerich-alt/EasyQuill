@@ -181,6 +181,13 @@ class DatabaseService {
   static Future<String> exportNotesToJson() async {
     await MarkdownImageStore.initialize();
     final notes = await _backend.getAllNotes();
+    return exportNotesListToJson(notes);
+  }
+
+  /// Exportiert eine gezielte Auswahl von Notizen (z. B. nur Geschichten für Zoe/Jil)
+  /// inkl. eingebetteter Bilder (`eqimg://` -> `data:image/...`) als portables JSON-Paket.
+  static Future<String> exportNotesListToJson(List<NoteModel> notes) async {
+    await MarkdownImageStore.initialize();
     final payload = {
       'format': 'easy_quill_backup',
       'version': 1,

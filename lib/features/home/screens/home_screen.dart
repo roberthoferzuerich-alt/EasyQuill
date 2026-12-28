@@ -1438,6 +1438,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
             const SizedBox(width: 12),
             ActionChip(
+              key: const Key('stories_json_export_button'),
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(
+                Icons.download_outlined,
+                size: 16,
+                color: colorScheme.primary,
+              ),
+              label: const Text(
+                'JSON exportieren',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              onPressed: _exportStoriesAsJson,
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
               key: const Key('stories_json_import_button'),
               visualDensity: VisualDensity.compact,
               avatar: Icon(
@@ -2692,6 +2707,85 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context) => MarkdownEditorScreen(note: newNote),
       ),
     ).then((_) => _loadCategories());
+  }
+
+  /// Exportiert gezielt alle aktiven Geschichten (bzw. nur Zoe oder Jil,
+  /// wenn der jeweilige Unter-Link gewählt ist) als portables JSON-Paket.
+  Future<void> _exportStoriesAsJson() async {
+    try {
+      final allNotes = await _databaseService.getAllNotes();
+      final stories = allNotes
+          .where(
+            (n) => !n.isDeleted && !n.isArchived && _matchesCategoryFilter(n),
+          )
+          .toList()
+        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+      if (!mounted) return;
+      if (stories.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Keine Geschichten zum Exportieren vorhanden.'),
+          ),
+        );
+        return;
+      }
+
+      final jsonStr = await DatabaseService.exportNotesListToJson(stories);
+      final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+      final now = DateTime.now();
+      final dateStamp =
+          '${now.year}_${now.month.toString().padLeft(2, '0')}_${now.day.toString().padLeft(2, '0')}';
+      final scopeSlug = _selectedStoryLink == null
+          ? ''
+          : '_${_selectedStoryLink!.toLowerCase()}';
+      final fileName = 'easy_quill_geschichten${scopeSlug}_$dateStamp.json';
+      final countLabel =
+          '${stories.length} ${stories.length == 1 ? 'Geschichte' : 'Geschichten'}';
+
+      if (kIsWeb) {
+        await WebFileDownload.downloadBytes(bytes: bytes, fileName: fileName);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$countLabel als „$fileName“ heruntergeladen.'),
+          ),
+        );
+      } else if (Platform.isAndroid || Platform.isIOS) {
+        final output = await FilePicker.platform.saveFile(
+          dialogTitle: 'Geschichten als JSON exportieren',
+          fileName: fileName,
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+          bytes: bytes,
+        );
+        if (output != null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('$countLabel als JSON gespeichert.')),
+          );
+        }
+      } else {
+        final output = await FilePicker.platform.saveFile(
+          dialogTitle: 'Geschichten als JSON exportieren',
+          fileName: fileName,
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+        );
+        if (output != null) {
+          await File(output).writeAsBytes(bytes);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('$countLabel gespeichert: $output')),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler beim Geschichten-Export: $e')),
+      );
+    }
   }
 
   Future<void> _exportAllNotesAsJson() async {

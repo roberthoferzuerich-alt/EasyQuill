@@ -172,7 +172,11 @@ void main() {
       await tester.tap(find.text('Geschichten'));
       await tester.pumpAndSettle();
 
-      // Direkter JSON-Import-Button im Geschichten-Reiter ist sichtbar
+      // Direkte JSON-Export- und JSON-Import-Buttons im Geschichten-Reiter sind sichtbar
+      expect(
+        find.byKey(const Key('stories_json_export_button')),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const Key('stories_json_import_button')),
         findsOneWidget,
@@ -212,6 +216,27 @@ Viel Spaß beim Vorlesen!
       expect(parsed.first.title, 'Jil und der Sternenkompass');
       expect(parsed.first.tags, containsAll(['Geschichten', 'Jil', 'author:Robert']));
       expect(parsed.first.markdownText, contains('Es war einmal...'));
+    },
+  );
+
+  test(
+    'DatabaseService.exportNotesListToJson exports only the provided story list',
+    () async {
+      final now = DateTime(2026, 12, 28);
+      final story = NoteModel(
+        title: 'Nur diese Geschichte',
+        contentJson: '',
+        createdAt: now,
+        updatedAt: now,
+        isMarkdown: true,
+        markdownText: '# Kapitel 1\n\nHallo Zoe!',
+        tags: ['Geschichten', 'Zoe', 'author:Robert'],
+      );
+      final json = await DatabaseService.exportNotesListToJson([story]);
+      final reparsed = DatabaseService.parseNotesFromJson(json);
+      expect(reparsed, hasLength(1));
+      expect(reparsed.first.title, 'Nur diese Geschichte');
+      expect(reparsed.first.tags, containsAll(['Geschichten', 'Zoe']));
     },
   );
 }

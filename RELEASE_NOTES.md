@@ -1,11 +1,10 @@
-# EasyQuill v2.5.1 🪶
+# EasyQuill v2.5.2 🪶
 
-Update für die **Android-App** (Smartphone & Tablet)! 🎙️📱
+Kleines Funktions-Update für den **Geschichten-Export** in WebApp & Android!
 
-## ✨ Neuerungen in v2.5.1
+## ✨ Neuerungen in v2.5.2
 
-- 🎙️ **Vorlese-Assistent jetzt auch nativ auf Android:** Die Erzähl-Stile (**Märlitante**, **Chasperli**, **Gute Nacht**, **Standard**), Tempo, Tonhöhe und die installierten `de-CH`/`de-DE`-Systemstimmen funktionieren jetzt direkt auf Android-Smartphones und -Tablets (im Markdown-Editor und im Vollbild-Buchmodus).
-- 📖 **Lange Geschichten ohne Abbruch:** Längere Geschichten werden auf Android automatisch in nahtlose Abschnitte aufgeteilt und komplett vorgelesen.
+- 📤 **Direkter Geschichten-JSON-Export:** Direkt in der Unterleiste des Reiters **Geschichten** steht jetzt der Button **„JSON exportieren“** bereit. Damit exportierst du gezielt **alle Geschichten** (oder gefiltert nur **Zoe** bzw. nur **Jil**) als saubere, eigenständige `.json`-Datei inkl. eingebetteter Bilder – ohne andere Notizen oder Anleitungen.
 
 ## 📲 Installation (Android)
 

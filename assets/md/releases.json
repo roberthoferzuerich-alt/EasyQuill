@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.5.2",
+    "date": "2026-12-28",
+    "title": "Direkter Geschichten-JSON-Export im Reiter Geschichten",
+    "summary": "Im Reiter „Geschichten“ steht jetzt direkt neben „JSON importieren“ der neue Button „JSON exportieren“ bereit, der gezielt alle Geschichten (bzw. nur Zoe oder nur Jil) als kompakte JSON-Datei inkl. eingebetteter Bilder exportiert.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Neuer Button „JSON exportieren“ direkt in der Unterleiste des Reiters „Geschichten“ – exportiert gezielt alle Geschichten (oder gefiltert nur Zoe bzw. nur Jil) als eigene JSON-Datei"
+      },
+      {
+        "type": "improvement",
+        "text": "Neuer DatabaseService.exportNotesListToJson-Helper für gezielte, portable JSON-Exporte inkl. eingebetteter Bilder (eqimg://)"
+      }
+    ]
+  },
+  {
     "version": "2.5.1",
     "date": "2026-12-28",
     "title": "Vorlese-Assistent & Erzähl-Stile jetzt auch nativ auf Android",
