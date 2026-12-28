@@ -1,15 +1,14 @@
-# EasyQuill v2.5.0 🪶
+# EasyQuill v2.5.1 🪶
 
-Neues Funktions-Release für den **Vorlese-Assistenten** & **Buchmodus** mit **Schweizer Erzähl-Stilen**! 🇨🇭🎙️
+Update für die **Android-App** (Smartphone & Tablet)! 🎙️📱
 
-## ✨ Neuerungen in v2.5.0
+## ✨ Neuerungen in v2.5.1
 
-- ✨ **Erzähl-Stile per 1 Klick:** Im Vorlese-Assistenten und im Vollbild-Buchmodus stehen jetzt **Märlitante** *(warm & ruhig)*, **Chasperli** *(lebhaft & gemütlich)*, **Gute Nacht** *(extra sanft)* und **Standard** bereit.
-- 🇨🇭 **Schweizer Stimmen (`de-CH`) bevorzugt:** Wählt automatisch natürliche Schweizer Stimmen im Browser/System (z. B. *Leni* und *Jan* in Microsoft Edge) und bietet zusätzlich ein **Stimmen-Dropdown** zum freien Ausprobieren.
-- 📖 **Natürliche Märchen-Pausen:** Fügt beim Vorlesen automatisch sanfte Pausen nach Kapitelüberschriften und Absätzen ein.
+- 🎙️ **Vorlese-Assistent jetzt auch nativ auf Android:** Die Erzähl-Stile (**Märlitante**, **Chasperli**, **Gute Nacht**, **Standard**), Tempo, Tonhöhe und die installierten `de-CH`/`de-DE`-Systemstimmen funktionieren jetzt direkt auf Android-Smartphones und -Tablets (im Markdown-Editor und im Vollbild-Buchmodus).
+- 📖 **Lange Geschichten ohne Abbruch:** Längere Geschichten werden auf Android automatisch in nahtlose Abschnitte aufgeteilt und komplett vorgelesen.
 
 ## 📲 Installation (Android)
 
 1. Lade die Datei **`app-release.apk`** unten unter *Assets* herunter.
-2. Öffne die APK auf deinem Android-Gerät und erlaube bei Bedarf die Installation aus dieser Quelle.
+2. Öffne die APK auf deinem Android-Gerät und installiere das Update.
 3. Fertig – alle Notizen bleiben zu 100 % lokal auf deinem Gerät.

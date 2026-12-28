@@ -1,11 +1,51 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
+
+const MethodChannel _androidTtsChannel = MethodChannel('easy_quill/tts');
+bool _androidChannelInitialized = false;
+void Function()? _activeAndroidOnComplete;
 
 Process? _activeTtsProcess;
 
-bool get isSupported => Platform.isWindows;
+bool get isSupported => Platform.isWindows || Platform.isAndroid;
+
+void _ensureAndroidChannelHandler() {
+  if (_androidChannelInitialized) return;
+  _androidChannelInitialized = true;
+  _androidTtsChannel.setMethodCallHandler((call) async {
+    if (call.method == 'onComplete') {
+      final cb = _activeAndroidOnComplete;
+      _activeAndroidOnComplete = null;
+      cb?.call();
+    }
+  });
+}
 
 Future<List<({String name, String lang})>> getAvailableVoices() async {
+  if (Platform.isAndroid) {
+    try {
+      _ensureAndroidChannelHandler();
+      final raw = await _androidTtsChannel.invokeMethod<List<dynamic>>(
+        'getVoices',
+      );
+      if (raw == null) return const [];
+      final voices = <({String name, String lang})>[];
+      for (final item in raw) {
+        if (item is Map) {
+          final name = item['name']?.toString() ?? '';
+          final lang = item['lang']?.toString() ?? '';
+          if (name.isNotEmpty) {
+            voices.add((name: name, lang: lang));
+          }
+        }
+      }
+      return voices;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   if (!Platform.isWindows) return const [];
   try {
     final result = await Process.run('powershell', [
@@ -39,7 +79,30 @@ Future<bool> speak(
   void Function()? onComplete,
 }) async {
   final clean = text.trim();
-  if (clean.isEmpty || !Platform.isWindows) return false;
+  if (clean.isEmpty) return false;
+
+  if (Platform.isAndroid) {
+    try {
+      _ensureAndroidChannelHandler();
+      _activeAndroidOnComplete = onComplete;
+      final ok = await _androidTtsChannel.invokeMethod<bool>('speak', {
+        'text': clean,
+        'rate': rate.clamp(0.5, 2.0),
+        'pitch': pitch.clamp(0.5, 2.0),
+        'lang': lang,
+        'voiceName': voiceName,
+      });
+      if (ok != true) {
+        _activeAndroidOnComplete = null;
+      }
+      return ok == true;
+    } catch (_) {
+      _activeAndroidOnComplete = null;
+      return false;
+    }
+  }
+
+  if (!Platform.isWindows) return false;
   await stop();
 
   try {
@@ -81,6 +144,13 @@ Future<void> pause() async {
 Future<void> resume() async {}
 
 Future<void> stop() async {
+  if (Platform.isAndroid) {
+    _activeAndroidOnComplete = null;
+    try {
+      await _androidTtsChannel.invokeMethod<void>('stop');
+    } catch (_) {}
+    return;
+  }
   try {
     _activeTtsProcess?.kill();
     _activeTtsProcess = null;

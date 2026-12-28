@@ -720,7 +720,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Vorlesefunktion wird auf dieser Plattform nicht unterstützt (verfügbar in WebApp & Windows).',
+            'Vorlesefunktion wird auf dieser Plattform nicht unterstützt (verfügbar in WebApp, Android & Windows).',
           ),
         ),
       );

@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.5.1",
+    "date": "2026-12-28",
+    "title": "Vorlese-Assistent & Erzähl-Stile jetzt auch nativ auf Android",
+    "summary": "Der Vorlese-Assistent (inkl. Märlitante, Chasperli, Gute Nacht, Tonhöhe, Tempo und Schweizer/Deutschen Systemstimmen) funktioniert ab sofort auch direkt in der Android-App auf Smartphone und Tablet.",
+    "changes": [
+      {
+        "type": "feature",
+        "text": "Native Android TextToSpeech-Anbindung (MethodChannel) für den Vorlese-Assistenten im Markdown-Editor und im Vollbild-Buchmodus"
+      },
+      {
+        "type": "improvement",
+        "text": "Unterstützt auf Android lange Geschichten automatisch per Absatz-Aufteilung, Tempo/Tonhöhe der Erzähl-Stile sowie die auf dem Gerät installierten de-CH / de-DE Stimmen"
+      }
+    ]
+  },
+  {
     "version": "2.5.0",
     "date": "2026-12-27",
     "title": "Vorlese-Assistent im Schweizer Erzähl-Stil (Märlitante, Chasperli & de-CH Stimmen)",
