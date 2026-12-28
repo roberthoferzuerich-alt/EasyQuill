@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.5.3",
+    "date": "2026-12-28",
+    "title": "Geschichten-Buttons auf dem Handy sofort sichtbar & schnelleres WebApp-Update",
+    "summary": "Im Reiter „Geschichten“ werden „JSON exportieren“, „JSON importieren“, „KI-Prompt & Import“ und „Sammelband (PDF)“ jetzt zweizeilig umgebrochen, sodass sie auch auf schmalen Smartphone-Displays ohne seitliches Scrollen sofort sichtbar sind.",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "Geschichten-Unterleiste nutzt jetzt Wrap statt abgeschnittener Horizontal-Leiste – „JSON exportieren“, „JSON importieren“, „KI-Prompt & Import“ und „Sammelband (PDF)“ sind auf Smartphones sofort sichtbar"
+      },
+      {
+        "type": "improvement",
+        "text": "WebApp-Build deaktiviert aggressives Service-Worker-Caching (--pwa-strategy=none), sodass neue Releases im Browser sofort beim ersten Neuladen erscheinen"
+      }
+    ]
+  },
+  {
     "version": "2.5.2",
     "date": "2026-12-28",
     "title": "Direkter Geschichten-JSON-Export im Reiter Geschichten",

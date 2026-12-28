@@ -39,7 +39,7 @@ jobs:
         run: flutter test
 
       - name: Build Web Application
-        run: flutter build web --release --base-href /EasyQuill/
+        run: flutter build web --release --base-href /EasyQuill/ --pwa-strategy=none
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

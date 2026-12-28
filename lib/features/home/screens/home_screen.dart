@@ -1397,107 +1397,114 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // Unter-Leiste für den Reiter "Geschichten" mit direkten Links zu Zoe & Jil
+  // sowie Aktions-Buttons (mit Wrap, damit alle Buttons auch auf schmalen Handys sofort sichtbar sind)
   Widget _buildStoriesSubBar() {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
       key: const Key('stories_sub_bar'),
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Icon(
-              Icons.menu_book_outlined,
-              size: 16,
-              color: colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            _buildStoryLinkPill(
-              key: const Key('story_link_all'),
-              label: 'Alle Geschichten',
-              selected: _selectedStoryLink == null,
-              onTap: () {
-                setState(() {
-                  _selectedStoryLink = null;
-                });
-              },
-            ),
-            for (final name in _storyLinks) ...[
-              const SizedBox(width: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(
+                Icons.menu_book_outlined,
+                size: 16,
+                color: colorScheme.primary,
+              ),
               _buildStoryLinkPill(
-                key: Key('story_link_$name'),
-                label: name,
-                selected: _selectedStoryLink == name,
+                key: const Key('story_link_all'),
+                label: 'Alle Geschichten',
+                selected: _selectedStoryLink == null,
                 onTap: () {
                   setState(() {
-                    _selectedStoryLink = name;
+                    _selectedStoryLink = null;
                   });
                 },
               ),
+              for (final name in _storyLinks)
+                _buildStoryLinkPill(
+                  key: Key('story_link_$name'),
+                  label: name,
+                  selected: _selectedStoryLink == name,
+                  onTap: () {
+                    setState(() {
+                      _selectedStoryLink = name;
+                    });
+                  },
+                ),
             ],
-            const SizedBox(width: 12),
-            ActionChip(
-              key: const Key('stories_json_export_button'),
-              visualDensity: VisualDensity.compact,
-              avatar: Icon(
-                Icons.download_outlined,
-                size: 16,
-                color: colorScheme.primary,
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              ActionChip(
+                key: const Key('stories_json_export_button'),
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(
+                  Icons.download_outlined,
+                  size: 16,
+                  color: colorScheme.primary,
+                ),
+                label: const Text(
+                  'JSON exportieren',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                onPressed: _exportStoriesAsJson,
               ),
-              label: const Text(
-                'JSON exportieren',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ActionChip(
+                key: const Key('stories_json_import_button'),
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(
+                  Icons.upload_file_outlined,
+                  size: 16,
+                  color: colorScheme.primary,
+                ),
+                label: const Text(
+                  'JSON importieren',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                onPressed: _importStoriesFromJsonFile,
               ),
-              onPressed: _exportStoriesAsJson,
-            ),
-            const SizedBox(width: 8),
-            ActionChip(
-              key: const Key('stories_json_import_button'),
-              visualDensity: VisualDensity.compact,
-              avatar: Icon(
-                Icons.upload_file_outlined,
-                size: 16,
-                color: colorScheme.primary,
+              ActionChip(
+                key: const Key('stories_ai_prompt_button'),
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(
+                  Icons.auto_awesome,
+                  size: 16,
+                  color: colorScheme.primary,
+                ),
+                label: const Text(
+                  'KI-Prompt & Import',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                onPressed: _showAiStoryImportDialog,
               ),
-              label: const Text(
-                'JSON importieren',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ActionChip(
+                key: const Key('stories_book_export_button'),
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(
+                  Icons.auto_stories_outlined,
+                  size: 16,
+                  color: colorScheme.primary,
+                ),
+                label: const Text(
+                  'Sammelband (PDF)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                onPressed: _showStoryBookExportDialog,
               ),
-              onPressed: _importStoriesFromJsonFile,
-            ),
-            const SizedBox(width: 8),
-            ActionChip(
-              key: const Key('stories_ai_prompt_button'),
-              visualDensity: VisualDensity.compact,
-              avatar: Icon(
-                Icons.auto_awesome,
-                size: 16,
-                color: colorScheme.primary,
-              ),
-              label: const Text(
-                'KI-Prompt & Import',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-              onPressed: _showAiStoryImportDialog,
-            ),
-            const SizedBox(width: 8),
-            ActionChip(
-              key: const Key('stories_book_export_button'),
-              visualDensity: VisualDensity.compact,
-              avatar: Icon(
-                Icons.auto_stories_outlined,
-                size: 16,
-                color: colorScheme.primary,
-              ),
-              label: const Text(
-                'Sammelband (PDF)',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-              onPressed: _showStoryBookExportDialog,
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }

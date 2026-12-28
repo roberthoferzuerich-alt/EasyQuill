@@ -1,10 +1,11 @@
-# EasyQuill v2.5.2 🪶
+# EasyQuill v2.5.3 🪶
 
-Kleines Funktions-Update für den **Geschichten-Export** in WebApp & Android!
+Kleines Usability-Update für **Smartphones & WebApp**!
 
-## ✨ Neuerungen in v2.5.2
+## ✨ Neuerungen in v2.5.3
 
-- 📤 **Direkter Geschichten-JSON-Export:** Direkt in der Unterleiste des Reiters **Geschichten** steht jetzt der Button **„JSON exportieren“** bereit. Damit exportierst du gezielt **alle Geschichten** (oder gefiltert nur **Zoe** bzw. nur **Jil**) als saubere, eigenständige `.json`-Datei inkl. eingebetteter Bilder – ohne andere Notizen oder Anleitungen.
+- 📱 **Geschichten-Buttons auf dem Handy sofort sichtbar:** *JSON exportieren*, *JSON importieren*, *KI-Prompt & Import* und *Sammelband (PDF)* werden im Reiter **Geschichten** jetzt sauber unterhalb von *Alle Geschichten / Zoe / Jil* umgebrochen – kein verstecktes Seitwärts-Scrollen mehr auf dem Smartphone!
+- ⚡ **Sofortige WebApp-Updates:** Der WebApp-Build nutzt jetzt `--pwa-strategy=none`, damit neue Releases im Handy- und PC-Browser direkt beim ersten Neuladen erscheinen.
 
 ## 📲 Installation (Android)
 
