@@ -44,6 +44,26 @@ jobs:
       - name: Run Tests
         run: flutter test
 
+      - name: Configure Android Release Signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/easyquill-release.jks
+            cat <<EOF > android/key.properties
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=easyquill-release.jks
+          EOF
+            echo "[OK] Fester Android-Release-Keystore aktiviert (nahtlose Updates ohne Datenverlust)."
+          else
+            echo "[WARN] Kein ANDROID_KEYSTORE_BASE64 Secret gefunden – Fallback auf temporären Debug-Key."
+          fi
+
       - name: Build Android Release APK
         run: flutter build apk --release
 
