@@ -1,14 +1,13 @@
-# EasyQuill v2.5.3 🪶
+# EasyQuill v2.5.4 🪶
 
-Kleines Usability-Update für **Smartphones & WebApp**!
+Wichtiges Stabilitäts-Update für **Android-Tablets & Smartphones**! 🔒
 
-## ✨ Neuerungen in v2.5.3
+## ✨ Neuerungen in v2.5.4
 
-- 📱 **Geschichten-Buttons auf dem Handy sofort sichtbar:** *JSON exportieren*, *JSON importieren*, *KI-Prompt & Import* und *Sammelband (PDF)* werden im Reiter **Geschichten** jetzt sauber unterhalb von *Alle Geschichten / Zoe / Jil* umgebrochen – kein verstecktes Seitwärts-Scrollen mehr auf dem Smartphone!
-- ⚡ **Sofortige WebApp-Updates:** Der WebApp-Build nutzt jetzt `--pwa-strategy=none`, damit neue Releases im Handy- und PC-Browser direkt beim ersten Neuladen erscheinen.
+- 🔒 **Feste Android-Signatur (kein Datenverlust mehr bei Updates):** Ab `v2.5.4` werden alle EasyQuill-APKs mit demselben festen Signaturschlüssel gebaut. Zukünftige Updates (`v2.6.0`, `v2.7.0`, …) lassen sich direkt über **„Aktualisieren“** installieren – alle Geschichten und Notizen bleiben zu 100 % erhalten!
 
-## 📲 Installation (Android)
+## 📲 Hinweis für den einmaligen Umstieg auf v2.5.4
 
-1. Lade die Datei **`app-release.apk`** unten unter *Assets* herunter.
-2. Öffne die APK auf deinem Android-Gerät und installiere das Update.
-3. Fertig – alle Notizen bleiben zu 100 % lokal auf deinem Gerät.
+1. Falls du aktuell noch `v2.5.3` oder älter auf Tablet/Handy nutzt, sichere vorher kurz deine Geschichten über **Geschichten → JSON exportieren**.
+2. Installiere **`app-release.apk`** (`v2.5.4`) einmalig neu und importiere dein Geschichten-JSON bei Bedarf über **Geschichten → JSON importieren**.
+3. **Ab sofort für alle künftigen Releases:** Einfach direkt drüberinstallieren („Aktualisieren“) – ohne Neuinstallation und ohne Datenverlust!

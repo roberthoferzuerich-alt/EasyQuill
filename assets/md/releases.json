@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.5.4",
+    "date": "2026-12-29",
+    "title": "Feste Android-Signatur für nahtlose Updates ohne Datenverlust",
+    "summary": "Android-Releases werden ab sofort dauerhaft mit demselben festen Release-Keystore signiert. Zukünftige Updates lassen sich auf Tablet und Smartphone direkt über „Aktualisieren“ installieren – alle Notizen und Geschichten bleiben zu 100 % erhalten.",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "GitHub-Actions-APK-Release nutzt ab sofort einen festen Release-Signaturschlüssel statt temporärer Debug-Keys – damit gehen bei künftigen Android-Updates nie wieder Geschichten oder Notizen verloren"
+      }
+    ]
+  },
+  {
     "version": "2.5.3",
     "date": "2026-12-28",
     "title": "Geschichten-Buttons auf dem Handy sofort sichtbar & schnelleres WebApp-Update",
